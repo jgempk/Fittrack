@@ -1,0 +1,3074 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>FitTrack • Lic. Juan Gempka (RP 7739)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            clinical: {
+              bg: '#F7F8FA',
+              card: '#FFFFFF',
+              border: '#E5E7EB',
+              primary: '#0F766E',
+              primaryDark: '#115E59',
+              primarySoft: '#F0FDFA',
+              text: '#111827',
+              muted: '#4B5563'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #F7F8FA;
+      color: #111827;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-in { animation: fadeSlide 0.18s ease-out forwards; }
+
+    @media print {
+      body {
+        background: #FFFFFF !important;
+        color: #111827 !important;
+        font-size: 11pt;
+      }
+      #app-header,
+      #bottom-nav-admin-root,
+      #bottom-nav-workspace,
+      #floating-timer,
+      #toast-container,
+      #modal-root,
+      #image-lightbox,
+      .no-print {
+        display: none !important;
+      }
+      #app-shell {
+        max-width: 100% !important;
+        border: none !important;
+        background: #FFFFFF !important;
+      }
+      main {
+        padding-bottom: 0 !important;
+        overflow: visible !important;
+      }
+      #view-pdf {
+        display: block !important;
+        padding: 0 !important;
+      }
+      .print-sheet {
+        box-shadow: none !important;
+        border: none !important;
+        padding: 0 !important;
+      }
+      .print-break-inside {
+        break-inside: avoid;
+      }
+    }
+  </style>
+</head>
+<body class="bg-clinical-bg text-clinical-text min-h-screen flex flex-col select-none">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed top-16 left-4 right-4 sm:left-auto sm:right-5 sm:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Modal Root -->
+  <div id="modal-root" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-0 sm:p-4 overflow-y-auto"></div>
+
+  <!-- Image Lightbox Modal -->
+  <div id="image-lightbox" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 backdrop-blur-xs p-4">
+    <div class="w-full max-w-lg bg-white rounded-2xl overflow-hidden shadow-2xl border border-clinical-border animate-in">
+      <div class="bg-clinical-primaryDark text-white px-4 py-3.5 flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <h4 id="lightbox-title" class="text-sm font-semibold truncate">Ejercicio</h4>
+          <p class="text-[11px] text-teal-100">Referencia técnica</p>
+        </div>
+        <button type="button" id="close-lightbox-btn" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition" aria-label="Cerrar imagen">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <div class="bg-slate-950 flex items-center justify-center max-h-[62vh] overflow-hidden">
+        <img id="lightbox-img" src="" alt="Demostración del ejercicio" class="max-h-[62vh] w-auto object-contain" />
+      </div>
+      <div id="lightbox-notes" class="p-4 text-xs text-slate-600 bg-white border-t border-clinical-border leading-relaxed"></div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       INITIAL CLOUD BOOT LOADING OVERLAY
+  ========================================================== -->
+  <div id="boot-loader" class="min-h-screen flex flex-col items-center justify-center bg-clinical-bg px-6 text-center">
+    <div class="w-12 h-12 rounded-2xl bg-clinical-primarySoft border border-teal-200 flex items-center justify-center mb-4">
+      <svg class="w-6 h-6 text-clinical-primary animate-pulse" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+    </div>
+    <h1 class="text-base font-bold text-slate-900">FitTrack</h1>
+    <p class="text-xs text-slate-500 mt-1">Sincronizando datos clínicos con la nube...</p>
+  </div>
+
+  <!-- =========================================================
+       LOCK SCREEN (PASSWORD ONLY)
+  ========================================================== -->
+  <div id="lock-screen" class="hidden min-h-screen flex-col bg-clinical-bg">
+    <header class="bg-clinical-primaryDark text-white px-5 pt-10 pb-16">
+      <div class="max-w-md mx-auto flex items-center justify-between">
+        <div>
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center">
+              <svg class="w-4 h-4 text-teal-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+            </div>
+            <h1 class="text-xl font-bold tracking-tight">FitTrack</h1>
+          </div>
+          <p class="text-xs text-teal-100/90 mt-1.5 font-medium">Lic. Juan Gempka • Fisioterapeuta • RP 7739</p>
+        </div>
+        <span id="lock-sync-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 text-[11px] font-medium text-teal-50">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-300"></span>
+          <span>Sincronizado</span>
+        </span>
+      </div>
+    </header>
+
+    <main class="flex-1 px-4 -mt-10 pb-10 flex items-start justify-center">
+      <div class="w-full max-w-md bg-white rounded-2xl shadow-sm border border-clinical-border p-6 animate-in">
+
+        <!-- Direct Student Link Card (?alumno=ID) -->
+        <div id="direct-student-card" class="hidden mb-5 p-4 rounded-xl bg-clinical-primarySoft border border-teal-200/80 flex items-center gap-3.5">
+          <div id="direct-student-avatar" class="w-11 h-11 rounded-full bg-clinical-primary text-white font-semibold text-sm flex items-center justify-center shrink-0">
+            AL
+          </div>
+          <div class="min-w-0 flex-1">
+            <span class="text-[10px] font-semibold uppercase tracking-wider text-clinical-primary">Ficha Personal</span>
+            <h2 id="direct-student-name" class="text-base font-bold text-slate-900 truncate">Alumno</h2>
+            <p class="text-xs text-slate-500">Ingresa tu contraseña individual</p>
+          </div>
+        </div>
+
+        <!-- Student Not Found Warning (if link is invalid or deleted) -->
+        <div id="direct-student-missing" class="hidden mb-5 p-4 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 space-y-2">
+          <p class="font-semibold">Perfil no encontrado en la base de datos.</p>
+          <p class="text-rose-700">Verifica que el enlace sea correcto o solicita uno actualizado al Lic. Juan Gempka.</p>
+          <button type="button" id="retry-cloud-fetch-btn" class="px-3 py-1.5 rounded-lg bg-white border border-rose-300 text-rose-800 font-semibold hover:bg-rose-100 transition">
+            Reintentar sincronización
+          </button>
+        </div>
+
+        <!-- Admin / Profile Selector (Hidden when ?alumno=ID is active) -->
+        <div id="lock-selector-group" class="mb-4">
+          <label for="lock-profile-select" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
+            Perfil de acceso
+          </label>
+          <div class="relative">
+            <select id="lock-profile-select" class="w-full appearance-none bg-clinical-bg border border-clinical-border focus:border-clinical-primary focus:bg-white rounded-xl px-4 py-3 pr-10 text-sm font-semibold text-slate-900 outline-none transition"></select>
+            <span class="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+            </span>
+          </div>
+        </div>
+
+        <form id="unlock-form" class="space-y-4">
+          <div>
+            <label for="lock-password-input" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
+              Contraseña
+            </label>
+            <div class="relative">
+              <input
+                type="password"
+                id="lock-password-input"
+                autocomplete="current-password"
+                placeholder="Ingresa tu contraseña"
+                required
+                class="w-full bg-clinical-bg border border-clinical-border focus:border-clinical-primary focus:bg-white rounded-xl px-4 py-3 pr-11 text-sm font-medium text-slate-900 placeholder-slate-400 outline-none transition"
+              />
+              <button type="button" id="toggle-lock-pass" class="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-slate-700 transition" aria-label="Mostrar u ocultar contraseña">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+            <p id="lock-error-msg" class="hidden text-xs font-medium text-rose-600 mt-2">Contraseña incorrecta.</p>
+          </div>
+
+          <button type="submit" class="w-full bg-clinical-primary hover:bg-clinical-primaryDark active:scale-[0.99] text-white font-semibold text-sm py-3.5 px-5 rounded-xl transition flex items-center justify-center gap-2">
+            <span>Continuar</span>
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+          </button>
+        </form>
+
+        <div class="mt-5 pt-4 border-t border-clinical-border flex items-center justify-between text-xs text-slate-500">
+          <span>Fisioterapia y Prescripción del Ejercicio</span>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- =========================================================
+       MAIN APPLICATION SHELL
+  ========================================================== -->
+  <div id="app-shell" class="hidden flex-1 flex-col max-w-2xl w-full mx-auto bg-clinical-bg border-x border-clinical-border/70 relative">
+
+    <!-- STICKY TOP HEADER -->
+    <header id="app-header" class="sticky top-0 z-30 bg-clinical-primaryDark text-white px-4 py-3 shadow-xs">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <button type="button" id="header-back-btn" class="hidden p-2 -ml-2 rounded-full hover:bg-white/10 active:bg-white/20 transition" aria-label="Volver a alumnos">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+
+          <div id="header-avatar" class="w-9 h-9 rounded-full bg-clinical-primary border border-white/20 flex items-center justify-center font-semibold text-xs shrink-0">
+            JG
+          </div>
+
+          <div class="min-w-0">
+            <h1 id="header-title" class="text-sm sm:text-base font-bold leading-tight truncate">FitTrack</h1>
+            <p id="header-subtitle" class="text-[11px] text-teal-100/90 truncate">Lic. Juan Gempka • RP 7739</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" id="header-copy-link-btn" class="hidden px-2.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold items-center gap-1.5 transition" title="Copiar enlace privado del alumno">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+            <span class="hidden sm:inline">Copiar Link</span>
+          </button>
+
+          <button type="button" id="header-sync-btn" class="px-2.5 py-1.5 rounded-full bg-black/15 hover:bg-black/25 text-[11px] font-medium flex items-center gap-1.5 transition" title="Sincronizar con la nube">
+            <span id="header-sync-dot" class="w-1.5 h-1.5 rounded-full bg-emerald-300"></span>
+            <span id="header-sync-text">Sincronizado</span>
+          </button>
+
+          <button type="button" id="app-lock-btn" class="p-2 rounded-full hover:bg-white/10 transition" title="Cerrar sesión" aria-label="Cerrar sesión">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- SCROLLABLE MAIN VIEWPORT -->
+    <main class="flex-1 pb-24 overflow-y-auto">
+
+      <!-- =====================================================
+           VIEW 1: ADMIN STUDENT DIRECTORY (WHATSAPP CHATS LAYOUT)
+      ====================================================== -->
+      <section id="view-chats" class="hidden animate-in">
+        <div class="p-3 bg-white border-b border-clinical-border flex items-center gap-2">
+          <div class="relative flex-1">
+            <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            </span>
+            <input type="text" id="chats-search-input" placeholder="Buscar alumno o programa..." class="w-full bg-clinical-bg border border-clinical-border focus:border-clinical-primary focus:bg-white rounded-full pl-9 pr-4 py-2 text-sm text-slate-900 placeholder-slate-400 outline-none transition" />
+          </div>
+          <button type="button" id="new-student-fab-btn" class="bg-clinical-primary hover:bg-clinical-primaryDark text-white font-semibold text-xs px-4 py-2.5 rounded-full flex items-center gap-1.5 shrink-0 transition">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+            <span>Nuevo Alumno</span>
+          </button>
+        </div>
+
+        <div id="student-chats-list" class="divide-y divide-clinical-border bg-white"></div>
+      </section>
+
+      <!-- =====================================================
+           VIEW 2: WORKOUT ROUTINE ("ENTRENO")
+      ====================================================== -->
+      <section id="view-routine" class="hidden p-3.5 sm:p-4 space-y-3.5 animate-in">
+        <!-- Clinical / Restriction Banner -->
+        <div class="bg-white border border-clinical-border rounded-2xl p-3.5 flex items-start justify-between gap-3">
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="text-xs font-bold text-clinical-primary" id="routine-goal-badge">Plan de Entrenamiento</span>
+              <span id="routine-admin-pass-chip" class="hidden text-[11px] font-mono bg-clinical-bg border border-clinical-border px-2 py-0.5 rounded-md text-slate-600">
+                Clave: <strong>1234</strong>
+              </span>
+            </div>
+            <p id="routine-clinical-notes" class="text-xs text-slate-600 mt-1 leading-relaxed"></p>
+          </div>
+          <div id="routine-admin-actions" class="hidden flex items-center gap-1.5 shrink-0">
+            <button type="button" id="edit-current-student-btn" class="p-2 rounded-xl bg-clinical-bg hover:bg-slate-200/70 border border-clinical-border text-slate-700 transition" title="Editar ficha y contraseña" aria-label="Editar ficha">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+            </button>
+            <button type="button" id="copy-day-btn" class="px-2.5 py-2 rounded-xl bg-clinical-bg hover:bg-slate-200/70 border border-clinical-border text-[11px] font-semibold text-slate-700 flex items-center gap-1 transition" title="Copiar rutina de este día">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+              <span>Copiar Día</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Horizontal Day Selector (Día 1 to Día 6) -->
+        <div id="day-selector-pills" class="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5"></div>
+
+        <!-- Day Progress & Add Exercise Bar -->
+        <div class="bg-white border border-clinical-border rounded-2xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 id="day-heading-text" class="text-sm font-bold text-slate-900">Día 1</h2>
+              <p id="day-progress-label" class="text-xs text-slate-500">0/0 completados</p>
+            </div>
+            <div id="routine-add-buttons" class="hidden items-center gap-1.5">
+              <button type="button" id="quick-create-ex-day-btn" class="px-3 py-2 rounded-xl bg-clinical-bg hover:bg-slate-200/70 border border-clinical-border text-slate-700 text-xs font-semibold transition">
+                Crear nuevo
+              </button>
+              <button type="button" id="add-exercise-day-btn" class="px-3.5 py-2 rounded-xl bg-clinical-primary hover:bg-clinical-primaryDark text-white text-xs font-semibold flex items-center gap-1.5 transition">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+                <span>Biblioteca</span>
+              </button>
+            </div>
+          </div>
+          <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+            <div id="day-progress-fill" class="h-full bg-clinical-primary transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- Exercise Cards List -->
+        <div id="routine-exercises-container" class="space-y-3"></div>
+      </section>
+
+      <!-- =====================================================
+           VIEW 3: EXERCISE LIBRARY ("BIBLIOTECA" - ADMIN ONLY)
+      ====================================================== -->
+      <section id="view-library" class="hidden p-3.5 sm:p-4 space-y-3.5 animate-in">
+        <div class="bg-white border border-clinical-border rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Biblioteca de Ejercicios</h2>
+              <p class="text-xs text-slate-500">Catálogo técnico sincronizado en la nube</p>
+            </div>
+            <button type="button" id="new-lib-exercise-btn" class="bg-clinical-primary hover:bg-clinical-primaryDark text-white font-semibold text-xs px-4 py-2.5 rounded-full flex items-center gap-1.5 transition">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+              <span>Nuevo</span>
+            </button>
+          </div>
+
+          <div class="relative">
+            <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            </span>
+            <input type="text" id="lib-search-input" placeholder="Buscar por nombre o equipamiento..." class="w-full bg-clinical-bg border border-clinical-border focus:border-clinical-primary focus:bg-white rounded-xl pl-9 pr-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition" />
+          </div>
+
+          <div id="lib-muscle-filters" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+        </div>
+
+        <div id="lib-exercises-list" class="space-y-3"></div>
+      </section>
+
+      <!-- =====================================================
+           VIEW 4: FICHA Y MEDIDAS (ANAMNESIS + ANTHROPOMETRICS)
+      ====================================================== -->
+      <section id="view-metrics" class="hidden p-3.5 sm:p-4 space-y-3.5 animate-in">
+        <!-- Clinical Anamnesis Card -->
+        <div class="bg-white border border-clinical-border rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <span class="text-[10px] font-semibold uppercase tracking-wider text-clinical-primary">Historia Clínica y Anamnesis</span>
+              <h2 id="ficha-student-title" class="text-base font-bold text-slate-900">Ficha del Alumno</h2>
+            </div>
+            <button type="button" id="save-anamnesis-btn" class="hidden px-3.5 py-2 rounded-xl bg-clinical-primary hover:bg-clinical-primaryDark text-white text-xs font-semibold transition">
+              Guardar ficha
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div class="bg-clinical-bg border border-clinical-border rounded-xl p-2.5">
+              <label for="ficha-goal-input" class="block text-[10px] uppercase tracking-wider text-slate-400 mb-0.5">Objetivo Principal</label>
+              <input type="text" id="ficha-goal-input" class="w-full bg-transparent font-semibold text-clinical-primary outline-none" />
+            </div>
+            <div class="bg-clinical-bg border border-clinical-border rounded-xl p-2.5">
+              <label for="ficha-availability-input" class="block text-[10px] uppercase tracking-wider text-slate-400 mb-0.5">Disponibilidad Semanal</label>
+              <input type="text" id="ficha-availability-input" placeholder="Ej: 3-4 días / semana" class="w-full bg-transparent font-semibold text-slate-800 outline-none" />
+            </div>
+          </div>
+
+          <div class="space-y-2.5">
+            <div>
+              <label for="ficha-injuries-input" class="block text-[11px] font-semibold uppercase tracking-wider text-amber-800 mb-1">
+                Lesiones / Restricciones Articulares
+              </label>
+              <textarea id="ficha-injuries-input" rows="2" placeholder="Sin restricciones registradas." class="w-full bg-amber-50/60 border border-amber-200 focus:border-clinical-primary focus:bg-white rounded-xl px-3 py-2 text-xs text-slate-800 outline-none transition"></textarea>
+            </div>
+            <div>
+              <label for="ficha-history-input" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                Antecedentes Clínicos
+              </label>
+              <textarea id="ficha-history-input" rows="2" placeholder="Cirugías, patologías previas, historial deportivo..." class="w-full bg-clinical-bg border border-clinical-border focus:border-clinical-primary focus:bg-white rounded-xl px-3 py-2 text-xs text-slate-800 outline-none transition"></textarea>
+            </div>
+            <div>
+              <label for="ficha-notes-input" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                Medicación / Observaciones Médicas
+              </label>
+              <textarea id="ficha-notes-input" rows="2" placeholder="Sin observaciones médicas adicionales." class="w-full bg-clinical-bg border border-clinical-border focus:border-clinical-primary focus:bg-white rounded-xl px-3 py-2 text-xs text-slate-800 outline-none transition"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- Anthropometric Header & Action -->
+        <div class="bg-white border border-clinical-border rounded-2xl p-4 flex items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">Evaluación Antropométrica</h3>
+            <p class="text-xs text-slate-500">Peso, IMC, composición y perímetros (cm)</p>
+          </div>
+          <button type="button" id="new-metric-btn" class="hidden bg-clinical-primary hover:bg-clinical-primaryDark text-white font-semibold text-xs px-4 py-2.5 rounded-full items-center gap-1.5 shrink-0 transition">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+            <span>Registrar</span>
+          </button>
+        </div>
+
+        <!-- Weight Trend SVG Chart Card -->
+        <div class="bg-white border border-clinical-border rounded-2xl p-4">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Evolución de Peso (kg)</span>
+            <span id="weight-delta-pill" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-clinical-primarySoft text-clinical-primary border border-teal-200/70">--</span>
+          </div>
+          <div id="weight-svg-container" class="w-full h-40 flex items-center justify-center"></div>
+        </div>
+
+        <!-- Comparative Table & History Cards -->
+        <div id="metrics-table-wrap" class="bg-white border border-clinical-border rounded-2xl overflow-hidden"></div>
+      </section>
+
+      <!-- =====================================================
+           VIEW 5: REST TIMER ("DESCANSO")
+      ====================================================== -->
+      <section id="view-rest" class="hidden p-3.5 sm:p-4 space-y-4 animate-in">
+        <div class="bg-white border border-clinical-border rounded-2xl p-6 text-center space-y-5">
+          <div>
+            <span class="text-xs font-semibold uppercase tracking-wider text-clinical-primary">Cronómetro de Recuperación</span>
+            <h2 id="rest-view-label" class="text-sm text-slate-500 mt-1">Selecciona un intervalo o define segundos</h2>
+          </div>
+
+          <div class="py-3">
+            <div id="rest-view-clock" class="text-5xl font-bold font-mono tracking-tight text-slate-900">01:30</div>
+            <p id="rest-view-status" class="text-xs text-slate-400 mt-2">En espera</p>
+          </div>
+
+          <!-- Preset Intervals: 45s, 60s, 90s, 120s, 180s -->
+          <div class="grid grid-cols-5 gap-2">
+            <button type="button" data-rest-preset="45" class="rest-preset-btn py-2.5 rounded-xl bg-clinical-bg hover:bg-clinical-primarySoft border border-clinical-border hover:border-clinical-primary text-xs font-semibold text-slate-800 hover:text-clinical-primary transition">45s</button>
+            <button type="button" data-rest-preset="60" class="rest-preset-btn py-2.5 rounded-xl bg-clinical-bg hover:bg-clinical-primarySoft border border-clinical-border hover:border-clinical-primary text-xs font-semibold text-slate-800 hover:text-clinical-primary transition">60s</button>
+            <button type="button" data-rest-preset="90" class="rest-preset-btn py-2.5 rounded-xl bg-clinical-bg hover:bg-clinical-primarySoft border border-clinical-border hover:border-clinical-primary text-xs font-semibold text-slate-800 hover:text-clinical-primary transition">90s</button>
+            <button type="button" data-rest-preset="120" class="rest-preset-btn py-2.5 rounded-xl bg-clinical-bg hover:bg-clinical-primarySoft border border-clinical-border hover:border-clinical-primary text-xs font-semibold text-slate-800 hover:text-clinical-primary transition">120s</button>
+            <button type="button" data-rest-preset="180" class="rest-preset-btn py-2.5 rounded-xl bg-clinical-bg hover:bg-clinical-primarySoft border border-clinical-border hover:border-clinical-primary text-xs font-semibold text-slate-800 hover:text-clinical-primary transition">180s</button>
+          </div>
+
+          <!-- Custom Seconds Input -->
+          <form id="custom-rest-form" class="flex items-center justify-center gap-2 max-w-xs mx-auto">
+            <input type="number" id="custom-rest-input" min="5" max="1800" placeholder="Segundos personalizados" class="flex-1 bg-clinical-bg border border-clinical-border focus:border-clinical-primary focus:bg-white rounded-xl px-3 py-2 text-xs text-slate-900 outline-none" />
+            <button type="submit" class="px-3.5 py-2 rounded-xl bg-clinical-bg hover:bg-slate-200/70 border border-clinical-border text-xs font-semibold text-slate-700 transition">
+              Fijar
+            </button>
+          </form>
+
+          <!-- Main Controls -->
+          <div class="flex items-center justify-center gap-2 pt-1">
+            <button type="button" id="rest-sub-15-btn" class="px-3.5 py-2.5 rounded-xl bg-clinical-bg border border-clinical-border text-xs font-semibold text-slate-700 hover:bg-slate-200/60 transition">-15s</button>
+            <button type="button" id="rest-toggle-btn" class="px-6 py-2.5 rounded-xl bg-clinical-primary hover:bg-clinical-primaryDark text-white text-xs font-semibold transition">Iniciar</button>
+            <button type="button" id="rest-reset-btn" class="px-3.5 py-2.5 rounded-xl bg-clinical-bg border border-clinical-border text-xs font-semibold text-slate-700 hover:bg-slate-200/60 transition">Reiniciar</button>
+            <button type="button" id="rest-add-15-btn" class="px-3.5 py-2.5 rounded-xl bg-clinical-bg border border-clinical-border text-xs font-semibold text-slate-700 hover:bg-slate-200/60 transition">+15s</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- =====================================================
+           VIEW 6: EXPORT PDF ("EXPORTAR PDF")
+      ====================================================== -->
+      <section id="view-pdf" class="hidden p-3.5 sm:p-4 space-y-3.5 animate-in">
+        <div class="no-print bg-white border border-clinical-border rounded-2xl p-4 flex items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900">Vista Previa de Documento</h2>
+            <p class="text-xs text-slate-500">Formato clínico listo para imprimir o guardar como PDF</p>
+          </div>
+          <button type="button" id="btn-print-pdf" class="bg-clinical-primary hover:bg-clinical-primaryDark text-white font-semibold text-xs px-4 py-2.5 rounded-xl flex items-center gap-1.5 shrink-0 transition">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/></svg>
+            <span>Imprimir / Guardar PDF</span>
+          </button>
+        </div>
+
+        <div id="pdf-document-sheet" class="print-sheet bg-white border border-clinical-border rounded-2xl p-5 sm:p-6 space-y-5"></div>
+      </section>
+
+      <!-- =====================================================
+           VIEW 7: SETTINGS & CLOUD SYNC ("AJUSTES" - ADMIN ONLY)
+      ====================================================== -->
+      <section id="view-settings" class="hidden p-3.5 sm:p-4 space-y-4 animate-in">
+        <!-- Admin Password Card -->
+        <div class="bg-white border border-clinical-border rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Contraseña de Administrador</h3>
+              <p class="text-xs text-slate-500">Clave maestra para gestión clínica y rutinas</p>
+            </div>
+            <span id="settings-admin-pass-badge" class="font-mono text-xs font-semibold px-2.5 py-1 rounded-lg bg-clinical-primarySoft text-clinical-primary border border-teal-200">7739</span>
+          </div>
+          <form id="settings-admin-pass-form" class="flex gap-2">
+            <input type="text" id="settings-new-pass-input" placeholder="Nueva contraseña maestra" required class="flex-1 bg-clinical-bg border border-clinical-border focus:border-clinical-primary focus:bg-white rounded-xl px-3.5 py-2.5 text-sm text-slate-900 outline-none transition" />
+            <button type="submit" class="bg-clinical-primary hover:bg-clinical-primaryDark text-white font-semibold text-xs px-4 py-2.5 rounded-xl transition">
+              Actualizar
+            </button>
+          </form>
+        </div>
+
+        <!-- Firebase Realtime Database Sync Card -->
+        <div class="bg-white border border-clinical-border rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Sincronización en la Nube (Firebase)</h3>
+              <p class="text-xs text-slate-500">Conectado automáticamente en todos los dispositivos</p>
+            </div>
+            <span id="settings-sync-pill" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-clinical-primarySoft text-clinical-primary border border-teal-200">Sincronizado</span>
+          </div>
+
+          <form id="settings-firebase-form" class="space-y-2.5">
+            <input type="url" id="settings-firebase-url" value="https://fittrack-3bb66-default-rtdb.firebaseio.com" required class="w-full bg-clinical-bg border border-clinical-border focus:border-clinical-primary focus:bg-white rounded-xl px-3.5 py-2.5 text-xs font-mono text-slate-900 outline-none transition" />
+            <div class="grid grid-cols-2 gap-2">
+              <button type="submit" class="bg-clinical-primary hover:bg-clinical-primaryDark text-white font-semibold text-xs py-2.5 px-3 rounded-xl transition">
+                Forzar Sincronización
+              </button>
+              <button type="button" id="settings-push-local-btn" class="bg-clinical-bg hover:bg-slate-200/70 border border-clinical-border text-slate-800 font-semibold text-xs py-2.5 px-3 rounded-xl transition">
+                Subir datos locales a la nube
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- JSON Backup Card -->
+        <div class="bg-white border border-clinical-border rounded-2xl p-4 space-y-3">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">Respaldo Manual (JSON)</h3>
+            <p class="text-xs text-slate-500 mt-0.5">Exporta o restaura alumnos, anamnesis, rutinas, mediciones y biblioteca completa.</p>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button type="button" id="btn-export-json" class="bg-clinical-bg hover:bg-slate-200/70 border border-clinical-border text-slate-800 font-semibold text-xs py-3 px-3 rounded-xl flex items-center justify-center gap-1.5 transition">
+              <svg class="w-4 h-4 text-clinical-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+              <span>Exportar JSON</span>
+            </button>
+            <label class="bg-clinical-bg hover:bg-slate-200/70 border border-clinical-border text-slate-800 font-semibold text-xs py-3 px-3 rounded-xl flex items-center justify-center gap-1.5 cursor-pointer transition">
+              <svg class="w-4 h-4 text-clinical-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+              <span>Importar JSON</span>
+              <input type="file" id="input-import-json" accept=".json,application/json" class="hidden" />
+            </label>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- =========================================================
+         FLOATING MINI TIMER PILL
+    ========================================================== -->
+    <div id="floating-timer" class="hidden fixed bottom-20 left-3 right-3 max-w-md mx-auto z-40 bg-clinical-primaryDark text-white rounded-2xl p-3 shadow-lg border border-teal-700 animate-in">
+      <div class="flex items-center justify-between gap-2">
+        <div class="min-w-0 flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-xl bg-white/10 flex items-center justify-center shrink-0">
+            <svg class="w-4 h-4 text-teal-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          </div>
+          <div class="min-w-0">
+            <span id="mini-timer-label" class="block text-[10px] font-semibold uppercase tracking-wider text-teal-200 truncate">Descanso</span>
+            <span id="mini-timer-clock" class="text-lg font-bold font-mono leading-tight">01:30</span>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" id="mini-timer-add" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold">+15s</button>
+          <button type="button" id="mini-timer-pause" class="px-3 py-1.5 rounded-lg bg-white text-clinical-primaryDark text-xs font-bold">Pausa</button>
+          <button type="button" id="mini-timer-close" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white" aria-label="Detener temporizador">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- =========================================================
+         FIXED BOTTOM NAVIGATION BARS (SVG ONLY)
+    ========================================================== -->
+    <!-- 1. Admin Root Bottom Nav (Alumnos / Biblioteca / Ajustes) -->
+    <nav id="bottom-nav-admin-root" class="hidden fixed bottom-0 left-0 right-0 max-w-2xl mx-auto z-30 bg-white border-t border-clinical-border grid grid-cols-3 py-1.5 px-2">
+      <button type="button" data-nav="chats" class="bottom-nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-clinical-primary font-semibold transition">
+        <svg class="w-5 h-5 mb-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <span class="text-[11px]">Alumnos</span>
+      </button>
+      <button type="button" data-nav="library" class="bottom-nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-500 font-medium transition">
+        <svg class="w-5 h-5 mb-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+        <span class="text-[11px]">Biblioteca</span>
+      </button>
+      <button type="button" data-nav="settings" class="bottom-nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-500 font-medium transition">
+        <svg class="w-5 h-5 mb-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+        <span class="text-[11px]">Ajustes</span>
+      </button>
+    </nav>
+
+    <!-- 2. Workspace Bottom Nav (Entreno / Ficha y Medidas / Descanso / Exportar PDF) -->
+    <nav id="bottom-nav-workspace" class="hidden fixed bottom-0 left-0 right-0 max-w-2xl mx-auto z-30 bg-white border-t border-clinical-border grid grid-cols-4 py-1.5 px-1">
+      <button type="button" data-nav="routine" class="bottom-nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-clinical-primary font-semibold transition">
+        <svg class="w-5 h-5 mb-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg>
+        <span class="text-[10px] sm:text-[11px]">Entreno</span>
+      </button>
+      <button type="button" data-nav="metrics" class="bottom-nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-500 font-medium transition">
+        <svg class="w-5 h-5 mb-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+        <span class="text-[10px] sm:text-[11px]">Ficha y Medidas</span>
+      </button>
+      <button type="button" data-nav="rest" class="bottom-nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-500 font-medium transition">
+        <svg class="w-5 h-5 mb-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        <span class="text-[10px] sm:text-[11px]">Descanso</span>
+      </button>
+      <button type="button" data-nav="pdf" class="bottom-nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-500 font-medium transition">
+        <svg class="w-5 h-5 mb-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/></svg>
+        <span class="text-[10px] sm:text-[11px]">Exportar PDF</span>
+      </button>
+    </nav>
+
+  </div>
+
+  <!-- =========================================================
+       APPLICATION JAVASCRIPT
+  ========================================================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      // HARDCODED DEFAULT FIREBASE REALTIME DATABASE URL
+      const DEFAULT_FIREBASE_URL = 'https://fittrack-3bb66-default-rtdb.firebaseio.com';
+      const FIREBASE_NODE = '/fittrack_data.json';
+
+      const DB_KEY = 'fittrack_gempka_db_v4';
+      const CLOUD_KEY = 'fittrack_gempka_cloud_url_v4';
+      const SESSION_KEY = 'fittrack_gempka_session_v4';
+
+      const MUSCLE_GROUPS = [
+        'Todos',
+        'Pecho',
+        'Espalda',
+        'Hombros',
+        'Brazos',
+        'Piernas',
+        'Glúteos',
+        'Core',
+        'Rehabilitación/Movilidad'
+      ];
+
+      const SUPERSET_OPTIONS = ['Ninguna', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+
+      const SEED_DB = {
+        adminPassword: '7739',
+        updatedAt: 1,
+        exercises: [
+          {
+            id: 'ex-1',
+            name: 'Press de Banca Plano con Barra',
+            muscle: 'Pecho',
+            equipment: 'Barra y Banco Plano',
+            defaultSets: 4,
+            defaultReps: '8-10',
+            defaultRest: 90,
+            videoUrl: '',
+            notes: 'Retracción escapular firme, pies apoyados, descenso controlado en 3 segundos hasta el esternón.',
+            imageUrl: ''
+          },
+          {
+            id: 'ex-2',
+            name: 'Jalón al Pecho en Polea Alta',
+            muscle: 'Espalda',
+            equipment: 'Polea Alta',
+            defaultSets: 4,
+            defaultReps: '10-12',
+            defaultRest: 90,
+            videoUrl: '',
+            notes: 'Iniciar la tracción deprimiendo escápulas, llevar la barra hacia la clavícula sin balancear el tronco.',
+            imageUrl: ''
+          },
+          {
+            id: 'ex-3',
+            name: 'Sentadilla Goblet con Mancuerna',
+            muscle: 'Piernas',
+            equipment: 'Mancuerna / Kettlebell',
+            defaultSets: 4,
+            defaultReps: '12',
+            defaultRest: 90,
+            videoUrl: '',
+            notes: 'Torso erguido, rodillas alineadas con la punta de los pies, evitar valgo dinámico.',
+            imageUrl: ''
+          },
+          {
+            id: 'ex-4',
+            name: 'Hip Thrust con Barra',
+            muscle: 'Glúteos',
+            equipment: 'Barra y Banco',
+            defaultSets: 4,
+            defaultReps: '10-12',
+            defaultRest: 90,
+            videoUrl: '',
+            notes: 'Retroversión pélvica al final de la extensión, mirada al frente y pausa de 1 segundo arriba.',
+            imageUrl: ''
+          },
+          {
+            id: 'ex-5',
+            name: 'Vuelos Laterales con Mancuernas',
+            muscle: 'Hombros',
+            equipment: 'Mancuernas',
+            defaultSets: 3,
+            defaultReps: '15',
+            defaultRest: 60,
+            videoUrl: '',
+            notes: 'Elevar hasta la altura del hombro en plano escapular (30 grados adelante), sin encoger trapecios.',
+            imageUrl: ''
+          },
+          {
+            id: 'ex-6',
+            name: 'Bird-Dog (Estabilización Lumbar)',
+            muscle: 'Rehabilitación/Movilidad',
+            equipment: 'Colchoneta',
+            defaultSets: 3,
+            defaultReps: '10/lado',
+            defaultRest: 45,
+            videoUrl: '',
+            notes: 'Extensión contralateral lenta manteniendo pelvis neutra. Activación y control motor lumbar.',
+            imageUrl: ''
+          }
+        ],
+        students: [
+          {
+            id: 'carlos-mendez',
+            name: 'Carlos Méndez',
+            phone: '+595 981 000 000',
+            age: 32,
+            sex: 'Masculino',
+            goal: 'Hipertrofia y Readaptación Lumbar',
+            availability: '3-4 días / semana',
+            password: '1234',
+            lastActivity: 'Hoy',
+            injuries: 'Lumbalgia mecánica inespecífica en remisión. Evitar hiperextensión lumbar bajo carga axial.',
+            clinicalHistory: 'Episodio previo de dolor lumbar hace 6 meses. Sin irradiación radicular.',
+            notes: 'Priorizar control motor de zona media, respiración diafragmática y técnica estricta en bisagra de cadera.',
+            workouts: {
+              1: [
+                {
+                  id: 'w-101',
+                  exerciseId: 'ex-6',
+                  superset: 'Ninguna',
+                  tempo: '3-2-3-0',
+                  restSec: 45,
+                  clinicalNote: 'Activación previa sin dolor lumbar',
+                  lastSession: '3x10 @ Corporal • RPE 5',
+                  series: [
+                    { targetReps: '10/lado', weight: '0', rpe: 5, pain: 0, done: false },
+                    { targetReps: '10/lado', weight: '0', rpe: 5, pain: 0, done: false },
+                    { targetReps: '10/lado', weight: '0', rpe: 5, pain: 0, done: false }
+                  ]
+                },
+                {
+                  id: 'w-102',
+                  exerciseId: 'ex-1',
+                  superset: 'A1',
+                  tempo: '3-1-1-0',
+                  restSec: 60,
+                  clinicalNote: 'Controlar fase excéntrica en 3 segundos',
+                  lastSession: '4x10 @ 60kg • RPE 7',
+                  series: [
+                    { targetReps: '10', weight: '60', rpe: 7, pain: 0, done: false },
+                    { targetReps: '10', weight: '60', rpe: 7, pain: 0, done: false },
+                    { targetReps: '8', weight: '62.5', rpe: 8, pain: 0, done: false },
+                    { targetReps: '8', weight: '62.5', rpe: 8, pain: 0, done: false }
+                  ]
+                },
+                {
+                  id: 'w-103',
+                  exerciseId: 'ex-2',
+                  superset: 'A2',
+                  tempo: '2-1-2-0',
+                  restSec: 90,
+                  clinicalNote: 'Pausa de 1 segundo en máxima contracción',
+                  lastSession: '4x12 @ 50kg • RPE 7',
+                  series: [
+                    { targetReps: '12', weight: '50', rpe: 7, pain: 0, done: false },
+                    { targetReps: '12', weight: '50', rpe: 7, pain: 0, done: false },
+                    { targetReps: '10', weight: '55', rpe: 8, pain: 0, done: false },
+                    { targetReps: '10', weight: '55', rpe: 8, pain: 0, done: false }
+                  ]
+                }
+              ],
+              2: [
+                {
+                  id: 'w-104',
+                  exerciseId: 'ex-3',
+                  superset: 'Ninguna',
+                  tempo: '3-1-1-0',
+                  restSec: 90,
+                  clinicalNote: 'Profundidad cómoda sin molestia lumbar',
+                  lastSession: '4x12 @ 20kg • RPE 7',
+                  series: [
+                    { targetReps: '12', weight: '20', rpe: 7, pain: 0, done: false },
+                    { targetReps: '12', weight: '20', rpe: 7, pain: 0, done: false },
+                    { targetReps: '12', weight: '22', rpe: 7, pain: 0, done: false },
+                    { targetReps: '12', weight: '22', rpe: 8, pain: 0, done: false }
+                  ]
+                }
+              ],
+              3: [],
+              4: [],
+              5: [],
+              6: []
+            },
+            metrics: [
+              {
+                id: 'm-1',
+                date: '2026-10-15',
+                weight: 84.5,
+                height: 178,
+                bodyFat: 21.0,
+                muscleMass: 36.8,
+                chest: 102,
+                waist: 91,
+                hips: 99,
+                arm: 35.5,
+                thigh: 58.0,
+                calf: 38.0,
+                notes: 'Evaluación inicial'
+              },
+              {
+                id: 'm-2',
+                date: '2026-11-20',
+                weight: 82.4,
+                height: 178,
+                bodyFat: 19.2,
+                muscleMass: 37.4,
+                chest: 103,
+                waist: 87.5,
+                hips: 97.5,
+                arm: 36.2,
+                thigh: 58.8,
+                calf: 38.2,
+                notes: 'Buena adherencia, sin dolor lumbar'
+              }
+            ]
+          }
+        ]
+      };
+
+      // Application State
+      let cloudUrl = (localStorage.getItem(CLOUD_KEY) || DEFAULT_FIREBASE_URL).trim().replace(/\/+$/, '');
+      let db = null;
+      let session = null;
+      let directStudentId = getUrlStudentParam();
+      let currentView = 'chats';
+      let selectedStudentId = null;
+      let selectedDay = 1;
+      let libMuscleFilter = 'Todos';
+
+      // Timer State
+      let timerInterval = null;
+      let timerDefaultSec = 90;
+      let timerSecondsLeft = 90;
+      let timerRunning = false;
+      let timerLabel = 'Descanso';
+
+      // =========================================================
+      // PERSISTENCE & FIREBASE REALTIME DATABASE REST SYNC
+      // =========================================================
+      function normalizeDB(rawObj) {
+        if (!rawObj || typeof rawObj !== 'object') return null;
+        return {
+          adminPassword: rawObj.adminPassword ? String(rawObj.adminPassword) : '7739',
+          updatedAt: Number(rawObj.updatedAt || Date.now()),
+          exercises: Array.isArray(rawObj.exercises) ? rawObj.exercises : [],
+          students: Array.isArray(rawObj.students) ? rawObj.students : []
+        };
+      }
+
+      function readLocalDB() {
+        try {
+          const raw = localStorage.getItem(DB_KEY);
+          if (!raw) return null;
+          return normalizeDB(JSON.parse(raw));
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function writeLocalDB(dataObj) {
+        try {
+          localStorage.setItem(DB_KEY, JSON.stringify(dataObj));
+        } catch (e) {
+          showToast('Almacenamiento local lleno. Usa imágenes más livianas o enlaces URL.', 'error');
+        }
+      }
+
+      function getFirebaseEndpoint(baseUrl) {
+        let clean = (baseUrl || DEFAULT_FIREBASE_URL).trim().replace(/\/+$/, '');
+        if (clean.endsWith('.json')) return clean;
+        return clean + FIREBASE_NODE;
+      }
+
+      async function fetchRemoteDB() {
+        try {
+          const endpoint = getFirebaseEndpoint(cloudUrl);
+          const res = await fetch(endpoint, { cache: 'no-store' });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const data = await res.json();
+          if (data === null) return { status: 'empty', data: null };
+          const normalized = normalizeDB(data);
+          if (!normalized) return { status: 'empty', data: null };
+          return { status: 'ok', data: normalized };
+        } catch (e) {
+          return { status: 'error', data: null };
+        }
+      }
+
+      async function pushRemoteDB(dataObj) {
+        setSyncStatus('saving');
+        try {
+          const endpoint = getFirebaseEndpoint(cloudUrl);
+          const res = await fetch(endpoint, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(dataObj)
+          });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          setSyncStatus('online');
+          return true;
+        } catch (e) {
+          setSyncStatus('error');
+          return false;
+        }
+      }
+
+      async function saveDB(pushCloud = true) {
+        db.updatedAt = Date.now();
+        writeLocalDB(db);
+        if (pushCloud) {
+          await pushRemoteDB(db);
+        }
+      }
+
+      async function syncOnStartup() {
+        const localData = readLocalDB();
+        const remoteRes = await fetchRemoteDB();
+
+        if (remoteRes.status === 'ok' && remoteRes.data) {
+          const remoteData = remoteRes.data;
+          // In student link mode (?alumno=ID), always trust remote cloud data so newly created profiles appear immediately
+          if (directStudentId || !localData || remoteData.updatedAt >= localData.updatedAt) {
+            db = remoteData;
+            writeLocalDB(db);
+          } else {
+            db = localData;
+            await pushRemoteDB(db);
+          }
+          setSyncStatus('online');
+          return;
+        }
+
+        if (remoteRes.status === 'empty') {
+          if (localData && (localData.students.length > 0 || localData.exercises.length > 0)) {
+            db = localData;
+          } else {
+            db = JSON.parse(JSON.stringify(SEED_DB));
+            db.updatedAt = Date.now();
+          }
+          writeLocalDB(db);
+          await pushRemoteDB(db);
+          return;
+        }
+
+        // Network error fallback
+        if (localData) {
+          db = localData;
+        } else {
+          db = JSON.parse(JSON.stringify(SEED_DB));
+          writeLocalDB(db);
+        }
+        setSyncStatus('error');
+      }
+
+      function setSyncStatus(mode) {
+        const dot = document.getElementById('header-sync-dot');
+        const txt = document.getElementById('header-sync-text');
+        const lockBadge = document.getElementById('lock-sync-badge');
+        const settingsPill = document.getElementById('settings-sync-pill');
+
+        const map = {
+          saving: {
+            dot: 'bg-sky-300 animate-pulse',
+            text: 'Guardando...',
+            lock: '<span class="w-1.5 h-1.5 rounded-full bg-sky-300 animate-pulse"></span><span>Sincronizando...</span>',
+            pill: 'Guardando...'
+          },
+          online: {
+            dot: 'bg-emerald-300',
+            text: 'Sincronizado',
+            lock: '<span class="w-1.5 h-1.5 rounded-full bg-emerald-300"></span><span>Sincronizado</span>',
+            pill: 'Sincronizado'
+          },
+          error: {
+            dot: 'bg-rose-400',
+            text: 'Error de red',
+            lock: '<span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span><span>Error de red</span>',
+            pill: 'Error de red'
+          }
+        };
+
+        const m = map[mode] || map.online;
+        if (dot) dot.className = 'w-1.5 h-1.5 rounded-full ' + m.dot;
+        if (txt) txt.textContent = m.text;
+        if (lockBadge) lockBadge.innerHTML = m.lock;
+        if (settingsPill) {
+          settingsPill.textContent = m.pill;
+          settingsPill.className = mode === 'error'
+            ? 'text-[11px] font-semibold px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200'
+            : 'text-[11px] font-semibold px-2.5 py-1 rounded-full bg-clinical-primarySoft text-clinical-primary border border-teal-200';
+        }
+      }
+
+      // =========================================================
+      // IMAGE COMPRESSION (HTML5 CANVAS -> JPEG 600PX, 0.7 QUALITY)
+      // =========================================================
+      function compressImage(file, maxWidth = 600, quality = 0.7) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            const img = new Image();
+            img.onload = () => {
+              const ratio = Math.min(1, maxWidth / img.width);
+              const canvas = document.createElement('canvas');
+              canvas.width = Math.round(img.width * ratio);
+              canvas.height = Math.round(img.height * ratio);
+              const ctx = canvas.getContext('2d');
+              ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+              resolve(canvas.toDataURL('image/jpeg', quality));
+            };
+            img.onerror = reject;
+            img.src = ev.target.result;
+          };
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+      }
+
+      // =========================================================
+      // UTILITIES
+      // =========================================================
+      function getUrlStudentParam() {
+        try {
+          return new URLSearchParams(window.location.search).get('alumno') || null;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function esc(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#039;');
+      }
+
+      function getInitials(name) {
+        return (name || 'AL')
+          .trim()
+          .split(/\s+/)
+          .slice(0, 2)
+          .map(p => p[0]?.toUpperCase() || '')
+          .join('');
+      }
+
+      function makeSlug(name) {
+        return name
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/(^-|-$)/g, '') + '-' + Math.floor(100 + Math.random() * 900);
+      }
+
+      function getStudentLink(studentId) {
+        const cleanBase = window.location.href.split('?')[0].split('#')[0];
+        return `${cleanBase}?alumno=${encodeURIComponent(studentId)}`;
+      }
+
+      function copyText(text, toastMsg) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast(toastMsg || 'Enlace copiado');
+        } catch (e) {
+          showToast('No se pudo copiar el enlace', 'error');
+        }
+        document.body.removeChild(ta);
+      }
+
+      function showToast(msg, type = 'ok') {
+        const wrap = document.getElementById('toast-container');
+        const el = document.createElement('div');
+        const cls = type === 'error'
+          ? 'bg-rose-950 text-white border-rose-800'
+          : 'bg-slate-900 text-white border-slate-700';
+        el.className = `pointer-events-auto border ${cls} px-4 py-3 rounded-xl shadow-lg text-xs font-medium flex items-center gap-2.5 animate-in`;
+        el.innerHTML = `<span class="w-2 h-2 rounded-full ${type === 'error' ? 'bg-rose-400' : 'bg-teal-400'} shrink-0"></span><span>${esc(msg)}</span>`;
+        wrap.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transition = 'opacity 0.2s';
+          setTimeout(() => el.remove(), 220);
+        }, 2800);
+      }
+
+      function openModal(html) {
+        const root = document.getElementById('modal-root');
+        root.innerHTML = html;
+        root.classList.remove('hidden');
+        root.classList.add('flex');
+      }
+
+      function closeModal() {
+        const root = document.getElementById('modal-root');
+        root.classList.add('hidden');
+        root.classList.remove('flex');
+        root.innerHTML = '';
+      }
+
+      function openLightbox(src, title, notes) {
+        if (!src) return;
+        document.getElementById('lightbox-img').src = src;
+        document.getElementById('lightbox-title').textContent = title || 'Ejercicio';
+        document.getElementById('lightbox-notes').textContent = notes || 'Sin indicaciones adicionales.';
+        const lb = document.getElementById('image-lightbox');
+        lb.classList.remove('hidden');
+        lb.classList.add('flex');
+      }
+
+      function calcBMI(weightKg, heightCm) {
+        const w = parseFloat(weightKg);
+        const h = parseFloat(heightCm);
+        if (!w || !h || h <= 0) return null;
+        const m = h / 100;
+        return (w / (m * m)).toFixed(1);
+      }
+
+      function getSupersetBorderClass(superset) {
+        if (!superset || superset === 'Ninguna') return '';
+        if (superset.startsWith('A')) return 'border-l-4 border-l-teal-600';
+        if (superset.startsWith('B')) return 'border-l-4 border-l-sky-600';
+        return 'border-l-4 border-l-indigo-600';
+      }
+
+      // =========================================================
+      // REST TIMER (WEB AUDIO API)
+      // =========================================================
+      function formatClock(sec) {
+        const s = Math.max(0, Math.floor(sec));
+        return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+      }
+
+      function playGentleBeep() {
+        try {
+          if (navigator.vibrate) navigator.vibrate([180, 80, 180]);
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return;
+          const ctx = new Ctx();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(660, ctx.currentTime);
+          gain.gain.setValueAtTime(0.001, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.12, ctx.currentTime + 0.04);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.46);
+        } catch (e) {}
+      }
+
+      function syncTimerUI() {
+        const formatted = formatClock(timerSecondsLeft);
+        const mainClock = document.getElementById('rest-view-clock');
+        const mainLabel = document.getElementById('rest-view-label');
+        const mainStatus = document.getElementById('rest-view-status');
+        const mainToggle = document.getElementById('rest-toggle-btn');
+
+        const miniWrap = document.getElementById('floating-timer');
+        const miniClock = document.getElementById('mini-timer-clock');
+        const miniLabel = document.getElementById('mini-timer-label');
+        const miniPause = document.getElementById('mini-timer-pause');
+
+        if (mainClock) mainClock.textContent = formatted;
+        if (mainLabel) mainLabel.textContent = timerLabel;
+        if (mainStatus) {
+          mainStatus.textContent = timerRunning
+            ? 'En curso'
+            : (timerSecondsLeft === 0 ? 'Tiempo completado' : 'En pausa');
+        }
+        if (mainToggle) mainToggle.textContent = timerRunning ? 'Pausar' : 'Iniciar';
+
+        if (miniClock) miniClock.textContent = formatted;
+        if (miniLabel) miniLabel.textContent = timerLabel;
+        if (miniPause) miniPause.textContent = timerRunning ? 'Pausa' : 'Seguir';
+
+        if (miniWrap) {
+          const showMini = timerRunning && currentView !== 'rest';
+          miniWrap.classList.toggle('hidden', !showMini);
+        }
+      }
+
+      function startTimer(seconds = null, label = null) {
+        clearInterval(timerInterval);
+        if (seconds !== null) {
+          timerDefaultSec = parseInt(seconds, 10) || 90;
+          timerSecondsLeft = timerDefaultSec;
+        } else if (timerSecondsLeft <= 0) {
+          timerSecondsLeft = timerDefaultSec;
+        }
+        if (label) timerLabel = label;
+
+        timerRunning = true;
+        syncTimerUI();
+
+        timerInterval = setInterval(() => {
+          if (!timerRunning) return;
+          timerSecondsLeft -= 1;
+          if (timerSecondsLeft <= 0) {
+            timerSecondsLeft = 0;
+            timerRunning = false;
+            clearInterval(timerInterval);
+            playGentleBeep();
+            showToast('Tiempo de descanso completado');
+          }
+          syncTimerUI();
+        }, 1000);
+      }
+
+      function pauseTimer() {
+        timerRunning = false;
+        clearInterval(timerInterval);
+        syncTimerUI();
+      }
+
+      function resetTimer() {
+        timerRunning = false;
+        clearInterval(timerInterval);
+        timerSecondsLeft = timerDefaultSec;
+        syncTimerUI();
+      }
+
+      // =========================================================
+      // LOCK SCREEN & STRICT PRIVACY
+      // =========================================================
+      function renderLockScreen() {
+        document.getElementById('boot-loader').classList.add('hidden');
+        document.getElementById('app-shell').classList.add('hidden');
+        const lockEl = document.getElementById('lock-screen');
+        lockEl.classList.remove('hidden');
+        lockEl.classList.add('flex');
+
+        document.getElementById('lock-error-msg').classList.add('hidden');
+        document.getElementById('lock-password-input').value = '';
+
+        const selectorGroup = document.getElementById('lock-selector-group');
+        const directCard = document.getElementById('direct-student-card');
+        const missingCard = document.getElementById('direct-student-missing');
+        const formEl = document.getElementById('unlock-form');
+
+        // Strict Student Link Mode (?alumno=ID)
+        if (directStudentId) {
+          selectorGroup.classList.add('hidden');
+          const st = db.students.find(s => s.id === directStudentId);
+          if (st) {
+            missingCard.classList.add('hidden');
+            directCard.classList.remove('hidden');
+            formEl.classList.remove('hidden');
+            document.getElementById('direct-student-avatar').textContent = getInitials(st.name);
+            document.getElementById('direct-student-name').textContent = st.name;
+          } else {
+            directCard.classList.add('hidden');
+            formEl.classList.add('hidden');
+            missingCard.classList.remove('hidden');
+          }
+          return;
+        }
+
+        // Standard Mode (no ?alumno param)
+        directCard.classList.add('hidden');
+        missingCard.classList.add('hidden');
+        formEl.classList.remove('hidden');
+        selectorGroup.classList.remove('hidden');
+
+        const selectEl = document.getElementById('lock-profile-select');
+        let opts = `<option value="admin">Lic. Juan Gempka (Administrador)</option>`;
+        db.students.forEach(st => {
+          opts += `<option value="${esc(st.id)}">${esc(st.name)}</option>`;
+        });
+        selectEl.innerHTML = opts;
+      }
+
+      function handleLoginSubmit(e) {
+        e.preventDefault();
+        const profileId = directStudentId || document.getElementById('lock-profile-select').value;
+        const pass = document.getElementById('lock-password-input').value.trim();
+        const errEl = document.getElementById('lock-error-msg');
+
+        if (!directStudentId && profileId === 'admin') {
+          if (pass === String(db.adminPassword)) {
+            session = { role: 'admin' };
+            sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+            launchApp();
+          } else {
+            errEl.textContent = 'Contraseña de administrador incorrecta.';
+            errEl.classList.remove('hidden');
+          }
+          return;
+        }
+
+        const student = db.students.find(s => s.id === profileId);
+        if (student && pass === String(student.password)) {
+          session = { role: 'student', studentId: student.id };
+          sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+          launchApp();
+        } else {
+          errEl.textContent = 'Contraseña incorrecta. Verifica tu clave con el Lic. Juan Gempka.';
+          errEl.classList.remove('hidden');
+        }
+      }
+
+      function lockSession() {
+        session = null;
+        sessionStorage.removeItem(SESSION_KEY);
+        resetTimer();
+        document.getElementById('floating-timer').classList.add('hidden');
+        renderLockScreen();
+      }
+
+      function launchApp() {
+        document.getElementById('boot-loader').classList.add('hidden');
+        document.getElementById('lock-screen').classList.add('hidden');
+        document.getElementById('app-shell').classList.remove('hidden');
+        document.getElementById('app-shell').classList.add('flex');
+
+        if (session.role === 'admin') {
+          if (!selectedStudentId || !db.students.some(s => s.id === selectedStudentId)) {
+            selectedStudentId = db.students[0]?.id || null;
+          }
+          navigateTo('chats');
+        } else {
+          selectedStudentId = session.studentId;
+          navigateTo('routine');
+        }
+      }
+
+      // =========================================================
+      // NAVIGATION
+      // =========================================================
+      function navigateTo(view) {
+        const isAdmin = session?.role === 'admin';
+        if (!isAdmin && (view === 'chats' || view === 'library' || view === 'settings')) {
+          view = 'routine';
+        }
+        currentView = view;
+
+        ['view-chats', 'view-routine', 'view-library', 'view-metrics', 'view-rest', 'view-pdf', 'view-settings'].forEach(id => {
+          document.getElementById(id).classList.add('hidden');
+        });
+
+        const isWorkspaceView = view === 'routine' || view === 'metrics' || view === 'rest' || view === 'pdf';
+        document.getElementById('bottom-nav-admin-root').classList.toggle('hidden', !isAdmin || isWorkspaceView);
+        document.getElementById('bottom-nav-workspace').classList.toggle('hidden', !isWorkspaceView);
+
+        document.querySelectorAll('.bottom-nav-btn').forEach(btn => {
+          const active = btn.dataset.nav === view;
+          btn.className = active
+            ? 'bottom-nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-clinical-primary font-semibold transition'
+            : 'bottom-nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-500 font-medium transition';
+        });
+
+        const backBtn = document.getElementById('header-back-btn');
+        const copyLinkBtn = document.getElementById('header-copy-link-btn');
+        const avatarEl = document.getElementById('header-avatar');
+        const titleEl = document.getElementById('header-title');
+        const subEl = document.getElementById('header-subtitle');
+
+        backBtn.classList.add('hidden');
+        copyLinkBtn.classList.add('hidden');
+        copyLinkBtn.classList.remove('flex');
+
+        const activeStudent = db.students.find(s => s.id === selectedStudentId);
+
+        if (view === 'chats') {
+          avatarEl.textContent = 'JG';
+          titleEl.textContent = 'Alumnos';
+          subEl.textContent = `Lic. Juan Gempka • ${db.students.length} perfiles`;
+          document.getElementById('view-chats').classList.remove('hidden');
+          renderChatsList();
+        } else if (view === 'routine') {
+          if (isAdmin) {
+            backBtn.classList.remove('hidden');
+            copyLinkBtn.classList.remove('hidden');
+            copyLinkBtn.classList.add('flex');
+          }
+          avatarEl.textContent = activeStudent ? getInitials(activeStudent.name) : 'AL';
+          titleEl.textContent = activeStudent ? activeStudent.name : 'Entreno';
+          subEl.textContent = activeStudent ? (activeStudent.goal || 'Plan de Entrenamiento') : 'Lic. Juan Gempka';
+          document.getElementById('view-routine').classList.remove('hidden');
+          renderRoutineView();
+        } else if (view === 'library') {
+          avatarEl.textContent = 'JG';
+          titleEl.textContent = 'Biblioteca';
+          subEl.textContent = `${db.exercises.length} ejercicios en catálogo`;
+          document.getElementById('view-library').classList.remove('hidden');
+          renderLibraryView();
+        } else if (view === 'metrics') {
+          if (isAdmin) {
+            backBtn.classList.remove('hidden');
+            copyLinkBtn.classList.remove('hidden');
+            copyLinkBtn.classList.add('flex');
+          }
+          avatarEl.textContent = activeStudent ? getInitials(activeStudent.name) : 'JG';
+          titleEl.textContent = activeStudent ? activeStudent.name : 'Ficha y Medidas';
+          subEl.textContent = 'Anamnesis y antropometría';
+          document.getElementById('view-metrics').classList.remove('hidden');
+          renderMetricsView();
+        } else if (view === 'rest') {
+          if (isAdmin) backBtn.classList.remove('hidden');
+          avatarEl.textContent = activeStudent ? getInitials(activeStudent.name) : 'JG';
+          titleEl.textContent = activeStudent ? activeStudent.name : 'Descanso';
+          subEl.textContent = 'Cronómetro de recuperación';
+          document.getElementById('view-rest').classList.remove('hidden');
+          syncTimerUI();
+        } else if (view === 'pdf') {
+          if (isAdmin) {
+            backBtn.classList.remove('hidden');
+            copyLinkBtn.classList.remove('hidden');
+            copyLinkBtn.classList.add('flex');
+          }
+          avatarEl.textContent = activeStudent ? getInitials(activeStudent.name) : 'JG';
+          titleEl.textContent = activeStudent ? activeStudent.name : 'Exportar PDF';
+          subEl.textContent = 'Documento clínico imprimible';
+          document.getElementById('view-pdf').classList.remove('hidden');
+          renderPdfView();
+        } else if (view === 'settings') {
+          avatarEl.textContent = 'JG';
+          titleEl.textContent = 'Ajustes';
+          subEl.textContent = 'Lic. Juan Gempka • RP 7739';
+          document.getElementById('view-settings').classList.remove('hidden');
+          renderSettingsView();
+        }
+
+        syncTimerUI();
+      }
+
+      // =========================================================
+      // VIEW 1: ADMIN STUDENT DIRECTORY
+      // =========================================================
+      function renderChatsList() {
+        const q = (document.getElementById('chats-search-input').value || '').toLowerCase().trim();
+        const filtered = db.students.filter(st =>
+          st.name.toLowerCase().includes(q) ||
+          (st.goal && st.goal.toLowerCase().includes(q)) ||
+          (st.phone && st.phone.toLowerCase().includes(q))
+        );
+
+        const listEl = document.getElementById('student-chats-list');
+        if (filtered.length === 0) {
+          listEl.innerHTML = `
+            <div class="p-10 text-center">
+              <p class="text-sm font-semibold text-slate-700">No se encontraron alumnos</p>
+              <p class="text-xs text-slate-400 mt-1">Pulsa "Nuevo Alumno" para registrar un perfil con contraseña individual.</p>
+            </div>
+          `;
+          return;
+        }
+
+        listEl.innerHTML = filtered.map(st => {
+          const totalEx = [1, 2, 3, 4, 5, 6].reduce((acc, d) => acc + (st.workouts?.[d]?.length || 0), 0);
+          return `
+            <div class="p-3.5 hover:bg-clinical-bg/70 transition flex items-center gap-3">
+              <button type="button" data-action="open-student-chat" data-id="${esc(st.id)}" class="flex-1 min-w-0 flex items-center gap-3 text-left">
+                <div class="w-11 h-11 rounded-full bg-clinical-primary text-white font-semibold text-sm flex items-center justify-center shrink-0">
+                  ${esc(getInitials(st.name))}
+                </div>
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center justify-between gap-2">
+                    <h3 class="text-sm font-bold text-slate-900 truncate">${esc(st.name)}</h3>
+                    <span class="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-md bg-clinical-bg border border-clinical-border text-slate-600 shrink-0">
+                      Clave: ${esc(st.password)}
+                    </span>
+                  </div>
+                  <p class="text-xs text-slate-500 truncate mt-0.5">${esc(st.goal || 'Plan Personalizado')}</p>
+                  <p class="text-[11px] text-clinical-primary font-medium mt-0.5">
+                    ${totalEx} ejercicios activos • ${esc(st.lastActivity || 'Sin actividad')}
+                  </p>
+                </div>
+              </button>
+
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" data-action="copy-chat-link" data-id="${esc(st.id)}" class="px-2.5 py-2 rounded-xl bg-clinical-primarySoft border border-teal-200/80 text-clinical-primary hover:bg-teal-100/70 text-[11px] font-semibold flex items-center gap-1 transition" title="Copiar Link">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                  <span class="hidden sm:inline">Copiar Link</span>
+                </button>
+                <button type="button" data-action="edit-chat-student" data-id="${esc(st.id)}" class="p-2 rounded-xl bg-clinical-bg border border-clinical-border text-slate-600 hover:bg-slate-200/60 transition" title="Editar o eliminar alumno" aria-label="Editar alumno">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // =========================================================
+      // VIEW 2: WORKOUT ROUTINE ("ENTRENO")
+      // =========================================================
+      function renderRoutineView() {
+        const isAdmin = session?.role === 'admin';
+        const st = db.students.find(s => s.id === selectedStudentId);
+
+        document.getElementById('routine-admin-pass-chip').classList.toggle('hidden', !isAdmin);
+        document.getElementById('routine-admin-actions').classList.toggle('hidden', !isAdmin);
+        const addBtnsWrap = document.getElementById('routine-add-buttons');
+        addBtnsWrap.classList.toggle('hidden', !isAdmin);
+        if (isAdmin) addBtnsWrap.classList.add('flex');
+
+        if (!st) {
+          document.getElementById('routine-exercises-container').innerHTML = '<p class="text-center text-xs text-slate-500 py-8">Selecciona un alumno.</p>';
+          return;
+        }
+
+        document.getElementById('routine-goal-badge').textContent = st.goal || 'Plan Personalizado';
+        if (isAdmin) {
+          document.getElementById('routine-admin-pass-chip').innerHTML = `Clave: <strong>${esc(st.password)}</strong>`;
+        }
+        document.getElementById('routine-clinical-notes').textContent =
+          st.injuries ? `Restricción clínica: ${st.injuries}` : (st.notes || 'Ejecuta cada ejercicio con técnica controlada.');
+
+        // Day Pills
+        const pillsWrap = document.getElementById('day-selector-pills');
+        pillsWrap.innerHTML = [1, 2, 3, 4, 5, 6].map(d => {
+          const count = st.workouts?.[d]?.length || 0;
+          const active = selectedDay === d;
+          return `
+            <button type="button" data-day="${d}" class="day-pill-btn shrink-0 px-3.5 py-2 rounded-full text-xs font-semibold transition flex items-center gap-1.5 border ${
+              active
+                ? 'bg-clinical-primary text-white border-clinical-primary'
+                : 'bg-white text-slate-700 border-clinical-border hover:bg-slate-50'
+            }">
+              <span>Día ${d}</span>
+              <span class="px-1.5 py-0.5 text-[10px] rounded-full ${active ? 'bg-white/20 text-white' : 'bg-clinical-bg text-slate-500'}">${count}</span>
+            </button>
+          `;
+        }).join('');
+
+        // Day Progress
+        const items = st.workouts?.[selectedDay] || [];
+        const completedCount = items.filter(it => it.series && it.series.length > 0 && it.series.every(s => s.done)).length;
+        const pct = items.length ? Math.round((completedCount / items.length) * 100) : 0;
+
+        document.getElementById('day-heading-text').textContent = `Día ${selectedDay}`;
+        document.getElementById('day-progress-label').textContent = `${completedCount}/${items.length} ejercicios completados`;
+        document.getElementById('day-progress-fill').style.width = `${pct}%`;
+
+        const container = document.getElementById('routine-exercises-container');
+        if (items.length === 0) {
+          container.innerHTML = `
+            <div class="bg-white border border-clinical-border rounded-2xl p-8 text-center">
+              <p class="text-sm font-semibold text-slate-700">Día ${selectedDay} sin ejercicios asignados</p>
+              <p class="text-xs text-slate-400 mt-1">${isAdmin ? 'Pulsa "Biblioteca" o "Crear nuevo" para agregar ejercicios.' : 'No hay ejercicios programados para esta jornada.'}</p>
+            </div>
+          `;
+          return;
+        }
+
+        container.innerHTML = items.map((item, idx) => {
+          const ex = db.exercises.find(e => e.id === item.exerciseId) || {
+            name: 'Ejercicio',
+            muscle: 'General',
+            imageUrl: '',
+            videoUrl: '',
+            notes: ''
+          };
+          const isDone = item.series && item.series.length > 0 && item.series.every(s => s.done);
+          const superset = item.superset || 'Ninguna';
+          const supersetBorder = getSupersetBorderClass(superset);
+          const hasHighPain = (item.series || []).some(s => Number(s.pain || 0) >= 4);
+
+          return `
+            <article class="bg-white border ${isDone ? 'border-clinical-primary' : 'border-clinical-border'} ${supersetBorder} rounded-2xl p-4 space-y-3.5 transition">
+              <!-- Exercise Header -->
+              <div class="flex items-start gap-3">
+                ${ex.imageUrl ? `
+                  <button type="button" data-action="zoom-ex-img" data-exid="${esc(ex.id)}" class="w-16 h-16 rounded-xl bg-clinical-bg border border-clinical-border overflow-hidden shrink-0 relative" title="Ampliar imagen">
+                    <img src="${esc(ex.imageUrl)}" alt="${esc(ex.name)}" class="w-full h-full object-cover" onerror="this.style.display='none'" />
+                    <span class="absolute bottom-1 right-1 w-5 h-5 rounded-md bg-slate-900/75 text-white flex items-center justify-center">
+                      <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6"/><path d="M8 11h6"/></svg>
+                    </span>
+                  </button>
+                ` : `
+                  <div class="w-11 h-11 rounded-xl bg-clinical-primarySoft border border-teal-200/70 text-clinical-primary font-bold text-xs flex items-center justify-center shrink-0">
+                    ${String(idx + 1).padStart(2, '0')}
+                  </div>
+                `}
+
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-1.5 flex-wrap mb-1">
+                        <span class="inline-block text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-clinical-bg border border-clinical-border text-slate-600">
+                          ${esc(ex.muscle)}
+                        </span>
+                        ${superset !== 'Ninguna' ? `
+                          <span class="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-clinical-primary text-white">
+                            Serie ${esc(superset)}
+                          </span>
+                        ` : ''}
+                        ${item.tempo ? `
+                          <span class="inline-block text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-clinical-primarySoft border border-teal-200 text-clinical-primary">
+                            Tempo ${esc(item.tempo)}
+                          </span>
+                        ` : ''}
+                      </div>
+                      <h3 class="text-sm sm:text-base font-bold text-slate-900 leading-snug">${esc(ex.name)}</h3>
+                    </div>
+
+                    ${isAdmin ? `
+                      <div class="flex items-center gap-1 shrink-0">
+                        <button type="button" data-action="edit-day-ex" data-wid="${esc(item.id)}" class="p-1.5 rounded-lg bg-clinical-bg border border-clinical-border text-slate-600 hover:bg-slate-200/60" title="Configurar serie, tempo o nota" aria-label="Configurar">
+                          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+                        </button>
+                        <button type="button" data-action="move-up" data-wid="${esc(item.id)}" class="p-1.5 rounded-lg bg-clinical-bg border border-clinical-border text-slate-600 hover:bg-slate-200/60" aria-label="Subir">
+                          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>
+                        </button>
+                        <button type="button" data-action="move-down" data-wid="${esc(item.id)}" class="p-1.5 rounded-lg bg-clinical-bg border border-clinical-border text-slate-600 hover:bg-slate-200/60" aria-label="Bajar">
+                          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                        </button>
+                        <button type="button" data-action="del-day-ex" data-wid="${esc(item.id)}" class="p-1.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-600 hover:bg-rose-100" aria-label="Eliminar">
+                          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                        </button>
+                      </div>
+                    ` : ''}
+                  </div>
+
+                  <div class="flex items-center gap-3 flex-wrap mt-1">
+                    ${item.lastSession ? `
+                      <p class="text-[11px] font-medium text-clinical-primary flex items-center gap-1">
+                        <svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+                        <span>Última vez: ${esc(item.lastSession)}</span>
+                      </p>
+                    ` : ''}
+                    ${ex.videoUrl ? `
+                      <a href="${esc(ex.videoUrl)}" target="_blank" rel="noopener noreferrer" class="text-[11px] font-semibold text-clinical-primary hover:underline flex items-center gap-1">
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                        <span>Ver Video</span>
+                      </a>
+                    ` : ''}
+                  </div>
+                </div>
+              </div>
+
+              <!-- Clinical / Technical Cue -->
+              ${(item.clinicalNote || ex.notes) ? `
+                <div class="bg-clinical-primarySoft/80 border border-teal-200/70 rounded-xl px-3.5 py-2 text-xs text-slate-700 leading-relaxed">
+                  <span class="font-semibold text-clinical-primary">Indicaciones:</span> ${esc(item.clinicalNote || ex.notes)}
+                </div>
+              ` : ''}
+
+              <!-- Series Table -->
+              <div class="space-y-1.5">
+                <div class="grid grid-cols-12 gap-1.5 px-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  <div class="col-span-1 text-center">#</div>
+                  <div class="col-span-3 text-center">Reps</div>
+                  <div class="col-span-3 text-center">Peso (kg)</div>
+                  <div class="col-span-2 text-center">RPE</div>
+                  <div class="col-span-2 text-center">Dolor</div>
+                  <div class="col-span-1 text-center">OK</div>
+                </div>
+
+                ${(item.series || []).map((s, sIdx) => {
+                  const pVal = parseInt(s.pain || 0, 10);
+                  const rowPainWarn = pVal >= 4;
+                  return `
+                    <div class="grid grid-cols-12 gap-1.5 items-center rounded-xl p-1.5 border ${
+                      s.done
+                        ? 'bg-clinical-primarySoft/60 border-teal-300/80'
+                        : (rowPainWarn ? 'bg-rose-50/70 border-rose-300' : 'bg-clinical-bg/70 border-clinical-border')
+                    }">
+                      <div class="col-span-1 text-center text-xs font-semibold text-slate-500">${sIdx + 1}</div>
+                      <div class="col-span-3">
+                        <input type="text" data-action="set-reps" data-wid="${esc(item.id)}" data-sidx="${sIdx}" value="${esc(s.targetReps || s.reps || '')}" placeholder="10" class="w-full bg-white border border-clinical-border focus:border-clinical-primary rounded-lg py-1.5 px-1.5 text-center text-xs font-semibold text-slate-900 outline-none" />
+                      </div>
+                      <div class="col-span-3">
+                        <input type="text" data-action="set-weight" data-wid="${esc(item.id)}" data-sidx="${sIdx}" value="${esc(s.weight)}" placeholder="kg" class="w-full bg-white border border-clinical-border focus:border-clinical-primary rounded-lg py-1.5 px-1.5 text-center text-xs font-semibold text-slate-900 outline-none" />
+                      </div>
+                      <div class="col-span-2">
+                        <select data-action="set-rpe" data-wid="${esc(item.id)}" data-sidx="${sIdx}" class="w-full bg-white border border-clinical-border rounded-lg py-1.5 px-1 text-center text-xs font-semibold text-slate-800 outline-none">
+                          ${[1,2,3,4,5,6,7,8,9,10].map(n => `<option value="${n}" ${Number(s.rpe || 7) === n ? 'selected' : ''}>${n}</option>`).join('')}
+                        </select>
+                      </div>
+                      <div class="col-span-2">
+                        <select data-action="set-pain" data-wid="${esc(item.id)}" data-sidx="${sIdx}" class="w-full bg-white border ${rowPainWarn ? 'border-rose-400 text-rose-700 bg-rose-50' : 'border-clinical-border text-slate-800'} rounded-lg py-1.5 px-1 text-center text-xs font-semibold outline-none">
+                          ${[0,1,2,3,4,5,6,7,8,9,10].map(n => `<option value="${n}" ${pVal === n ? 'selected' : ''}>${n}</option>`).join('')}
+                        </select>
+                      </div>
+                      <div class="col-span-1 flex justify-center">
+                        <button type="button" data-action="toggle-done" data-wid="${esc(item.id)}" data-sidx="${sIdx}" class="w-7 h-7 rounded-lg border flex items-center justify-center transition ${
+                          s.done
+                            ? 'bg-clinical-primary border-clinical-primary text-white'
+                            : 'bg-white border-slate-300 text-transparent hover:border-clinical-primary'
+                        }" aria-label="Marcar serie">
+                          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                        </button>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+
+                ${isAdmin ? `
+                  <div class="flex items-center gap-3 pt-1">
+                    <button type="button" data-action="add-serie" data-wid="${esc(item.id)}" class="text-xs font-semibold text-clinical-primary hover:underline">+ Añadir serie</button>
+                    ${item.series.length > 1 ? `<button type="button" data-action="rem-serie" data-wid="${esc(item.id)}" class="text-xs font-medium text-slate-400 hover:text-rose-600">Quitar última</button>` : ''}
+                  </div>
+                ` : ''}
+              </div>
+
+              ${hasHighPain ? `
+                <div class="bg-rose-50 border border-rose-200 rounded-xl px-3 py-2 text-xs font-medium text-rose-800 flex items-center gap-2">
+                  <svg class="w-4 h-4 text-rose-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+                  <span>Dolor ≥ 4/10 reportado. Reducir carga e informar al Lic. Juan Gempka.</span>
+                </div>
+              ` : ''}
+
+              <!-- Footer Controls -->
+              <div class="pt-2 border-t border-clinical-border flex items-center gap-2">
+                <button type="button" data-action="run-rest" data-sec="${item.restSec || 90}" data-name="${esc(ex.name)}" class="flex-1 py-2.5 px-3 rounded-xl bg-clinical-bg hover:bg-slate-200/70 border border-clinical-border text-slate-800 text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+                  <svg class="w-3.5 h-3.5 text-clinical-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                  <span>Descanso ${item.restSec || 90}s</span>
+                </button>
+                <button type="button" data-action="log-session" data-wid="${esc(item.id)}" class="flex-1 py-2.5 px-3 rounded-xl bg-clinical-primary hover:bg-clinical-primaryDark text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                  <span>Guardar Sesión</span>
+                </button>
+              </div>
+            </article>
+          `;
+        }).join('');
+      }
+
+      // =========================================================
+      // VIEW 3: EXERCISE LIBRARY ("BIBLIOTECA")
+      // =========================================================
+      function renderLibraryView() {
+        const filtersEl = document.getElementById('lib-muscle-filters');
+        filtersEl.innerHTML = MUSCLE_GROUPS.map(mg => `
+          <button type="button" data-muscle="${esc(mg)}" class="lib-filter-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
+            libMuscleFilter === mg
+              ? 'bg-clinical-primary text-white border-clinical-primary'
+              : 'bg-clinical-bg text-slate-600 border-clinical-border hover:bg-slate-200/60'
+          }">
+            ${esc(mg)}
+          </button>
+        `).join('');
+
+        const q = (document.getElementById('lib-search-input').value || '').toLowerCase().trim();
+        const items = db.exercises.filter(ex => {
+          const mOk = libMuscleFilter === 'Todos' || ex.muscle === libMuscleFilter;
+          const tOk = ex.name.toLowerCase().includes(q) || (ex.equipment && ex.equipment.toLowerCase().includes(q));
+          return mOk && tOk;
+        });
+
+        const listEl = document.getElementById('lib-exercises-list');
+        if (items.length === 0) {
+          listEl.innerHTML = `
+            <div class="bg-white rounded-2xl p-8 text-center border border-clinical-border">
+              <p class="text-sm font-semibold text-slate-700">Sin ejercicios en esta categoría</p>
+              <p class="text-xs text-slate-400 mt-1">Pulsa "Nuevo" para incorporar un ejercicio al catálogo.</p>
+            </div>
+          `;
+          return;
+        }
+
+        listEl.innerHTML = items.map(ex => `
+          <div class="bg-white border border-clinical-border rounded-2xl p-3.5 flex items-start gap-3">
+            ${ex.imageUrl ? `
+              <button type="button" data-action="zoom-lib-img" data-id="${esc(ex.id)}" class="w-16 h-16 rounded-xl bg-clinical-bg border border-clinical-border overflow-hidden shrink-0">
+                <img src="${esc(ex.imageUrl)}" alt="${esc(ex.name)}" class="w-full h-full object-cover" onerror="this.style.display='none'" />
+              </button>
+            ` : `
+              <div class="w-16 h-16 rounded-xl bg-clinical-bg border border-clinical-border flex items-center justify-center text-slate-400 shrink-0">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+              </div>
+            `}
+
+            <div class="flex-1 min-w-0">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap mb-1">
+                    <span class="inline-block text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-clinical-primarySoft text-clinical-primary border border-teal-200/70">
+                      ${esc(ex.muscle)}
+                    </span>
+                    ${ex.videoUrl ? `
+                      <a href="${esc(ex.videoUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-700 hover:bg-slate-200">
+                        <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                        <span>Video</span>
+                      </a>
+                    ` : ''}
+                  </div>
+                  <h3 class="text-sm font-bold text-slate-900 leading-snug">${esc(ex.name)}</h3>
+                  ${ex.equipment ? `<p class="text-[11px] text-slate-500 truncate">${esc(ex.equipment)}</p>` : ''}
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button type="button" data-action="edit-lib-ex" data-id="${esc(ex.id)}" class="p-2 rounded-xl bg-clinical-bg border border-clinical-border text-slate-600 hover:bg-slate-200/60" aria-label="Editar ejercicio">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+                  </button>
+                  <button type="button" data-action="del-lib-ex" data-id="${esc(ex.id)}" class="p-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 hover:bg-rose-100" aria-label="Eliminar ejercicio">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                  </button>
+                </div>
+              </div>
+              ${ex.notes ? `<p class="text-xs text-slate-500 mt-1.5 line-clamp-2 leading-relaxed">${esc(ex.notes)}</p>` : ''}
+            </div>
+          </div>
+        `).join('');
+      }
+
+      // =========================================================
+      // VIEW 4: FICHA Y MEDIDAS (ANAMNESIS + ANTHROPOMETRICS)
+      // =========================================================
+      function renderMetricsView() {
+        const isAdmin = session?.role === 'admin';
+        const st = db.students.find(s => s.id === selectedStudentId);
+
+        const saveAnamBtn = document.getElementById('save-anamnesis-btn');
+        const newMetricBtn = document.getElementById('new-metric-btn');
+        saveAnamBtn.classList.toggle('hidden', !isAdmin);
+        newMetricBtn.classList.toggle('hidden', !isAdmin);
+        if (isAdmin) newMetricBtn.classList.add('flex');
+
+        const goalInput = document.getElementById('ficha-goal-input');
+        const availInput = document.getElementById('ficha-availability-input');
+        const injInput = document.getElementById('ficha-injuries-input');
+        const histInput = document.getElementById('ficha-history-input');
+        const notesInput = document.getElementById('ficha-notes-input');
+
+        goalInput.readOnly = !isAdmin;
+        availInput.readOnly = !isAdmin;
+        injInput.readOnly = !isAdmin;
+        histInput.readOnly = !isAdmin;
+        notesInput.readOnly = !isAdmin;
+
+        const svgBox = document.getElementById('weight-svg-container');
+        const deltaPill = document.getElementById('weight-delta-pill');
+        const tableWrap = document.getElementById('metrics-table-wrap');
+
+        if (!st) {
+          svgBox.innerHTML = '<p class="text-xs text-slate-400">Sin alumno seleccionado</p>';
+          tableWrap.innerHTML = '';
+          return;
+        }
+
+        document.getElementById('ficha-student-title').textContent = st.name;
+        goalInput.value = st.goal || '';
+        availInput.value = st.availability || '';
+        injInput.value = st.injuries || '';
+        histInput.value = st.clinicalHistory || '';
+        notesInput.value = st.notes || '';
+
+        const metrics = [...(st.metrics || [])].sort((a, b) => a.date.localeCompare(b.date));
+
+        if (metrics.length === 0) {
+          deltaPill.textContent = 'Sin registros';
+          svgBox.innerHTML = '<p class="text-xs text-slate-400">Aún no se registraron mediciones antropométricas.</p>';
+          tableWrap.innerHTML = '<div class="p-6 text-center text-xs text-slate-400">Sin tabla comparativa disponible.</div>';
+          return;
+        }
+
+        const firstW = parseFloat(metrics[0].weight);
+        const lastW = parseFloat(metrics[metrics.length - 1].weight);
+        const diff = (lastW - firstW).toFixed(1);
+        deltaPill.textContent = `${lastW} kg (${diff > 0 ? '+' + diff : diff} kg)`;
+
+        if (metrics.length === 1) {
+          svgBox.innerHTML = `<div class="text-center"><span class="text-2xl font-bold text-clinical-primary">${lastW} kg</span><p class="text-xs text-slate-400 mt-1">${esc(metrics[0].date)}</p></div>`;
+        } else {
+          const ws = metrics.map(m => parseFloat(m.weight));
+          const minW = Math.min(...ws) - 1;
+          const maxW = Math.max(...ws) + 1;
+          const W = 460, H = 135, padX = 30, padY = 22;
+
+          const pts = metrics.map((m, i) => {
+            const x = padX + (i / (metrics.length - 1)) * (W - padX * 2);
+            const y = H - padY - ((parseFloat(m.weight) - minW) / (maxW - minW || 1)) * (H - padY * 2);
+            return { x, y, w: m.weight, d: m.date };
+          });
+
+          const poly = pts.map(p => `${p.x},${p.y}`).join(' ');
+          svgBox.innerHTML = `
+            <svg viewBox="0 0 ${W} ${H}" class="w-full h-full overflow-visible">
+              <polyline fill="none" stroke="#0F766E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${poly}" />
+              ${pts.map(p => `
+                <circle cx="${p.x}" cy="${p.y}" r="4" fill="#FFFFFF" stroke="#0F766E" stroke-width="2.25" />
+                <text x="${p.x}" y="${p.y - 9}" text-anchor="middle" fill="#111827" font-size="10" font-weight="600">${p.w}k</text>
+                <text x="${p.x}" y="${H - 4}" text-anchor="middle" fill="#9CA3AF" font-size="9">${p.d.slice(5)}</text>
+              `).join('')}
+            </svg>
+          `;
+        }
+
+        // Comparative Table + Detail Cards
+        const reversed = [...metrics].reverse();
+        const rowsHtml = reversed.map((m, i) => {
+          const prev = reversed[i + 1];
+          const wDelta = prev ? (parseFloat(m.weight) - parseFloat(prev.weight)).toFixed(1) : null;
+          const bmi = calcBMI(m.weight, m.height);
+          return `
+            <tr class="border-t border-clinical-border text-xs">
+              <td class="px-3 py-2.5 font-semibold text-slate-900 whitespace-nowrap">${esc(m.date)}</td>
+              <td class="px-3 py-2.5 font-bold text-slate-900 whitespace-nowrap">
+                ${esc(m.weight)} kg
+                ${wDelta !== null ? `<span class="ml-1 text-[10px] font-semibold ${Number(wDelta) <= 0 ? 'text-clinical-primary' : 'text-amber-700'}">(${Number(wDelta) > 0 ? '+' + wDelta : wDelta})</span>` : ''}
+              </td>
+              <td class="px-3 py-2.5 text-slate-600">${bmi || '-'}</td>
+              <td class="px-3 py-2.5 text-clinical-primary font-semibold">${m.bodyFat ? esc(m.bodyFat) + '%' : '-'}</td>
+              <td class="px-3 py-2.5 text-slate-600">${m.muscleMass ? esc(m.muscleMass) + 'kg' : '-'}</td>
+              <td class="px-3 py-2.5 text-slate-600">${m.waist || '-'}</td>
+              ${isAdmin ? `
+                <td class="px-3 py-2.5 text-right">
+                  <button type="button" data-action="del-metric" data-mid="${esc(m.id)}" class="text-[11px] font-semibold text-rose-600 hover:underline">Eliminar</button>
+                </td>
+              ` : ''}
+            </tr>
+          `;
+        }).join('');
+
+        const detailCardsHtml = reversed.map(m => {
+          const bmi = calcBMI(m.weight, m.height);
+          const armVal = m.arm || m.armR || '-';
+          const thighVal = m.thigh || m.thighR || '-';
+          return `
+            <div class="p-4 border-t border-clinical-border space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-900">Evaluación del ${esc(m.date)}</span>
+                <span class="text-[11px] font-medium text-slate-500">Talla: ${m.height ? esc(m.height) + ' cm' : '-'} • IMC: ${bmi || '-'}</span>
+              </div>
+              <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5 text-center text-[10px]">
+                <div class="bg-clinical-bg rounded-lg py-1.5 border border-clinical-border"><span class="text-slate-400 block">Cintura</span><strong class="text-slate-800">${m.waist || '-'}</strong></div>
+                <div class="bg-clinical-bg rounded-lg py-1.5 border border-clinical-border"><span class="text-slate-400 block">Cadera</span><strong class="text-slate-800">${m.hips || '-'}</strong></div>
+                <div class="bg-clinical-bg rounded-lg py-1.5 border border-clinical-border"><span class="text-slate-400 block">Brazo</span><strong class="text-slate-800">${armVal}</strong></div>
+                <div class="bg-clinical-bg rounded-lg py-1.5 border border-clinical-border"><span class="text-slate-400 block">Muslo</span><strong class="text-slate-800">${thighVal}</strong></div>
+                <div class="bg-clinical-bg rounded-lg py-1.5 border border-clinical-border"><span class="text-slate-400 block">Pantorrilla</span><strong class="text-slate-800">${m.calf || '-'}</strong></div>
+                <div class="bg-clinical-bg rounded-lg py-1.5 border border-clinical-border"><span class="text-slate-400 block">Pecho</span><strong class="text-slate-800">${m.chest || '-'}</strong></div>
+              </div>
+              ${m.notes ? `<p class="text-xs text-slate-600 bg-clinical-bg rounded-xl px-3 py-2 border border-clinical-border">${esc(m.notes)}</p>` : ''}
+            </div>
+          `;
+        }).join('');
+
+        tableWrap.innerHTML = `
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead class="bg-clinical-bg text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                <tr>
+                  <th class="px-3 py-2.5">Fecha</th>
+                  <th class="px-3 py-2.5">Peso</th>
+                  <th class="px-3 py-2.5">IMC</th>
+                  <th class="px-3 py-2.5">Grasa</th>
+                  <th class="px-3 py-2.5">Músculo</th>
+                  <th class="px-3 py-2.5">Cintura</th>
+                  ${isAdmin ? '<th class="px-3 py-2.5 text-right">Acción</th>' : ''}
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+          ${detailCardsHtml}
+        `;
+      }
+
+      // =========================================================
+      // VIEW 6: EXPORT PDF ("EXPORTAR PDF")
+      // =========================================================
+      function renderPdfView() {
+        const st = db.students.find(s => s.id === selectedStudentId);
+        const sheet = document.getElementById('pdf-document-sheet');
+        if (!st) {
+          sheet.innerHTML = '<p class="text-xs text-slate-400">Sin alumno seleccionado.</p>';
+          return;
+        }
+
+        const todayStr = new Date().toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
+        const activeDays = [1, 2, 3, 4, 5, 6].filter(d => (st.workouts?.[d] || []).length > 0);
+
+        const daysHtml = activeDays.length === 0
+          ? '<p class="text-xs text-slate-500">No hay días con ejercicios configurados.</p>'
+          : activeDays.map(d => {
+              const items = st.workouts[d] || [];
+              const rows = items.map((item, idx) => {
+                const ex = db.exercises.find(e => e.id === item.exerciseId) || { name: 'Ejercicio', muscle: '' };
+                const repsSummary = (item.series || []).map(s => s.targetReps || s.reps || '-').join(' / ');
+                const weightSummary = (item.series || []).map(s => (s.weight ? s.weight + 'kg' : '-')).join(' / ');
+                return `
+                  <tr class="border-t border-clinical-border text-xs">
+                    <td class="py-2 pr-2 font-semibold text-slate-700">${item.superset && item.superset !== 'Ninguna' ? esc(item.superset) : (idx + 1)}</td>
+                    <td class="py-2 pr-2">
+                      <div class="font-bold text-slate-900">${esc(ex.name)}</div>
+                      ${item.clinicalNote ? `<div class="text-[11px] text-slate-500">${esc(item.clinicalNote)}</div>` : ''}
+                    </td>
+                    <td class="py-2 pr-2 text-center font-semibold">${item.series.length}</td>
+                    <td class="py-2 pr-2 text-center">${esc(repsSummary)}</td>
+                    <td class="py-2 pr-2 text-center">${esc(weightSummary)}</td>
+                    <td class="py-2 pr-2 text-center font-mono text-[11px]">${esc(item.tempo || '-')}</td>
+                    <td class="py-2 text-center">${item.restSec || 90}s</td>
+                  </tr>
+                `;
+              }).join('');
+
+              return `
+                <div class="print-break-inside space-y-2 pt-2">
+                  <h4 class="text-xs font-bold uppercase tracking-wider text-clinical-primary border-b border-clinical-border pb-1">
+                    Día ${d}
+                  </h4>
+                  <table class="w-full text-left border-collapse">
+                    <thead class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                      <tr>
+                        <th class="py-1.5 pr-2">Orden</th>
+                        <th class="py-1.5 pr-2">Ejercicio e Indicaciones</th>
+                        <th class="py-1.5 pr-2 text-center">Series</th>
+                        <th class="py-1.5 pr-2 text-center">Reps</th>
+                        <th class="py-1.5 pr-2 text-center">Carga</th>
+                        <th class="py-1.5 pr-2 text-center">Tempo</th>
+                        <th class="py-1.5 text-center">Desc.</th>
+                      </tr>
+                    </thead>
+                    <tbody>${rows}</tbody>
+                  </table>
+                </div>
+              `;
+            }).join('');
+
+        sheet.innerHTML = `
+          <!-- Letterhead -->
+          <div class="flex items-start justify-between border-b-2 border-clinical-primaryDark pb-4 gap-4">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">Lic. Juan Gempka • Fisioterapeuta • RP 7739</h3>
+              <p class="text-xs text-slate-500 mt-0.5">Prescripción de Ejercicio Terapéutico y Entrenamiento Personalizado</p>
+            </div>
+            <div class="text-right text-xs text-slate-500 shrink-0">
+              <span class="block font-semibold text-slate-800">FitTrack</span>
+              <span>Emisión: ${todayStr}</span>
+            </div>
+          </div>
+
+          <!-- Student Header Info -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 bg-clinical-bg p-3.5 rounded-xl border border-clinical-border text-xs">
+            <div><span class="text-slate-400 block text-[10px] uppercase">Paciente / Alumno</span><strong class="text-slate-900">${esc(st.name)}</strong></div>
+            <div><span class="text-slate-400 block text-[10px] uppercase">Disponibilidad</span><strong class="text-slate-900">${esc(st.availability || '-')}</strong></div>
+            <div class="col-span-2"><span class="text-slate-400 block text-[10px] uppercase">Objetivo</span><strong class="text-clinical-primary">${esc(st.goal || '-')}</strong></div>
+          </div>
+
+          ${st.injuries ? `
+            <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-slate-800">
+              <strong class="text-amber-900">Restricciones Clínicas:</strong> ${esc(st.injuries)}
+            </div>
+          ` : ''}
+
+          <!-- Workout Tables -->
+          <div class="space-y-4">
+            ${daysHtml}
+          </div>
+        `;
+      }
+
+      // =========================================================
+      // VIEW 7: SETTINGS ("AJUSTES")
+      // =========================================================
+      function renderSettingsView() {
+        document.getElementById('settings-admin-pass-badge').textContent = db.adminPassword;
+        document.getElementById('settings-firebase-url').value = cloudUrl;
+      }
+
+      // =========================================================
+      // MODALS
+      // =========================================================
+      function openStudentModal(existing = null) {
+        const isEdit = Boolean(existing);
+        openModal(`
+          <div class="w-full max-w-md bg-white rounded-t-2xl sm:rounded-2xl p-6 shadow-xl border border-clinical-border animate-in max-h-[92vh] overflow-y-auto">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="text-base font-bold text-slate-900">${isEdit ? 'Editar Ficha del Alumno' : 'Nuevo Alumno'}</h3>
+              <button type="button" id="close-modal-btn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700" aria-label="Cerrar">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+              </button>
+            </div>
+            <form id="modal-student-form" class="space-y-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Nombre Completo *</label>
+                <input type="text" id="st-name" value="${isEdit ? esc(existing.name) : ''}" required placeholder="Ej: Sofía Gómez" class="w-full bg-clinical-bg border border-clinical-border focus:border-clinical-primary focus:bg-white rounded-xl px-3.5 py-2.5 text-sm text-slate-900 outline-none" />
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-xs font-semibold text-clinical-primary mb-1">Contraseña Individual *</label>
+                  <input type="text" id="st-pass" value="${isEdit ? esc(existing.password) : Math.floor(1000 + Math.random() * 9000)}" required class="w-full bg-clinical-bg border border-teal-300 rounded-xl px-3 py-2.5 text-sm font-mono font-bold text-slate-900 outline-none" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Teléfono / Contacto</label>
+                  <input type="text" id="st-phone" value="${isEdit ? esc(existing.phone || '') : ''}" placeholder="+595 ..." class="w-full bg-clinical-bg border border-clinical-border rounded-xl px-3 py-2.5 text-sm text-slate-900 outline-none" />
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Objetivo Principal</label>
+                <input type="text" id="st-goal" value="${isEdit ? esc(existing.goal || '') : ''}" placeholder="Hipertrofia, Rehabilitación, Readaptación..." class="w-full bg-clinical-bg border border-clinical-border rounded-xl px-3.5 py-2.5 text-sm text-slate-900 outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-amber-800 mb-1">Lesiones / Restricciones Clínicas</label>
+                <textarea id="st-injuries" rows="2" placeholder="Lesiones previas, dolor articular, movimientos contraindicados..." class="w-full bg-amber-50/50 border border-amber-200 rounded-xl px-3.5 py-2 text-xs text-slate-900 outline-none">${isEdit ? esc(existing.injuries || '') : ''}</textarea>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Notas / Observaciones</label>
+                <textarea id="st-notes" rows="2" placeholder="Foco técnico, observaciones médicas..." class="w-full bg-clinical-bg border border-clinical-border rounded-xl px-3.5 py-2 text-xs text-slate-900 outline-none">${isEdit ? esc(existing.notes || '') : ''}</textarea>
+              </div>
+              <div class="flex items-center justify-between pt-2">
+                ${isEdit ? `<button type="button" id="del-st-modal-btn" class="px-3.5 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 text-xs font-semibold">Eliminar perfil</button>` : '<div></div>'}
+                <div class="flex gap-2">
+                  <button type="button" id="cancel-modal-btn" class="px-4 py-2.5 rounded-xl bg-clinical-bg border border-clinical-border text-xs font-semibold text-slate-700">Cancelar</button>
+                  <button type="submit" class="px-5 py-2.5 rounded-xl bg-clinical-primary text-white text-xs font-semibold">Guardar</button>
+                </div>
+              </div>
+            </form>
+          </div>
+        `);
+
+        document.getElementById('close-modal-btn').onclick = closeModal;
+        document.getElementById('cancel-modal-btn').onclick = closeModal;
+
+        if (isEdit) {
+          document.getElementById('del-st-modal-btn').onclick = async () => {
+            db.students = db.students.filter(s => s.id !== existing.id);
+            if (selectedStudentId === existing.id) selectedStudentId = db.students[0]?.id || null;
+            await saveDB(true);
+            closeModal();
+            navigateTo('chats');
+            showToast('Perfil eliminado y sincronizado');
+          };
+        }
+
+        document.getElementById('modal-student-form').onsubmit = async (e) => {
+          e.preventDefault();
+          const name = document.getElementById('st-name').value.trim();
+          const password = document.getElementById('st-pass').value.trim();
+          const phone = document.getElementById('st-phone').value.trim();
+          const goal = document.getElementById('st-goal').value.trim();
+          const injuries = document.getElementById('st-injuries').value.trim();
+          const notes = document.getElementById('st-notes').value.trim();
+          if (!name || !password) return;
+
+          if (isEdit) {
+            existing.name = name;
+            existing.password = password;
+            existing.phone = phone;
+            existing.goal = goal;
+            existing.injuries = injuries;
+            existing.notes = notes;
+          } else {
+            const created = {
+              id: makeSlug(name),
+              name,
+              password,
+              phone,
+              goal: goal || 'Entrenamiento Personalizado',
+              availability: '3-4 días / semana',
+              lastActivity: 'Recién creado',
+              injuries,
+              clinicalHistory: '',
+              notes,
+              workouts: { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] },
+              metrics: []
+            };
+            db.students.push(created);
+            selectedStudentId = created.id;
+          }
+
+          await saveDB(true);
+          closeModal();
+          if (currentView === 'routine') navigateTo('routine');
+          else if (currentView === 'metrics') navigateTo('metrics');
+          else renderChatsList();
+          showToast('Alumno guardado y sincronizado en la nube');
+        };
+      }
+
+      function openLibraryExerciseModal(existing = null, autoAssignToCurrentDay = false) {
+        const isEdit = Boolean(existing);
+        let imgData = isEdit ? (existing.imageUrl || '') : '';
+
+        const muscleOptions = MUSCLE_GROUPS.filter(m => m !== 'Todos').map(m => `
+          <option value="${esc(m)}" ${isEdit && existing.muscle === m ? 'selected' : ''}>${esc(m)}</option>
+        `).join('');
+
+        openModal(`
+          <div class="w-full max-w-md bg-white rounded-t-2xl sm:rounded-2xl p-6 shadow-xl border border-clinical-border animate-in max-h-[92vh] overflow-y-auto">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="text-base font-bold text-slate-900">${isEdit ? 'Editar Ejercicio' : (autoAssignToCurrentDay ? `Crear y Agregar al Día ${selectedDay}` : 'Nuevo Ejercicio en Biblioteca')}</h3>
+              <button type="button" id="close-modal-btn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700" aria-label="Cerrar">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+              </button>
+            </div>
+            <form id="modal-lib-ex-form" class="space-y-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Nombre del Ejercicio *</label>
+                <input type="text" id="ex-name" value="${isEdit ? esc(existing.name) : ''}" required placeholder="Ej: Remo con Mancuerna a un Brazo" class="w-full bg-clinical-bg border border-clinical-border focus:border-clinical-primary focus:bg-white rounded-xl px-3.5 py-2.5 text-sm text-slate-900 outline-none" />
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Grupo Muscular / Zona</label>
+                  <select id="ex-muscle" class="w-full bg-clinical-bg border border-clinical-border rounded-xl px-3 py-2.5 text-sm text-slate-900 outline-none">
+                    ${muscleOptions}
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Equipamiento</label>
+                  <input type="text" id="ex-equip" value="${isEdit ? esc(existing.equipment || '') : ''}" placeholder="Mancuernas, Polea..." class="w-full bg-clinical-bg border border-clinical-border rounded-xl px-3 py-2.5 text-sm text-slate-900 outline-none" />
+                </div>
+              </div>
+
+              <!-- Image Picker -->
+              <div class="bg-clinical-bg rounded-xl p-3 border border-clinical-border space-y-2">
+                <label class="block text-xs font-semibold text-clinical-primary">Imagen Demostrativa</label>
+                <div class="flex items-center gap-3">
+                  <div id="ex-preview-thumb" class="w-16 h-16 rounded-xl bg-white border border-clinical-border flex items-center justify-center overflow-hidden shrink-0 text-slate-400">
+                    ${imgData
+                      ? `<img src="${esc(imgData)}" class="w-full h-full object-cover" />`
+                      : `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>`}
+                  </div>
+                  <div class="flex-1 space-y-2">
+                    <label class="w-full bg-clinical-primary hover:bg-clinical-primaryDark text-white text-xs font-semibold py-2 px-3 rounded-lg flex items-center justify-center gap-1.5 cursor-pointer transition">
+                      <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+                      <span>Subir desde galería</span>
+                      <input type="file" id="ex-file-input" accept="image/*" class="hidden" />
+                    </label>
+                    <input type="url" id="ex-url-input" value="${imgData.startsWith('http') ? esc(imgData) : ''}" placeholder="O pegar URL de imagen externa" class="w-full bg-white border border-clinical-border rounded-lg px-2.5 py-1.5 text-xs text-slate-900 outline-none" />
+                  </div>
+                </div>
+                ${imgData ? `<button type="button" id="ex-remove-img-btn" class="text-[11px] font-semibold text-rose-600 hover:underline">Quitar imagen</button>` : ''}
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Enlace de Video (YouTube / Vimeo opcional)</label>
+                <input type="url" id="ex-video-url" value="${isEdit ? esc(existing.videoUrl || '') : ''}" placeholder="https://www.youtube.com/watch?v=..." class="w-full bg-clinical-bg border border-clinical-border rounded-xl px-3.5 py-2 text-xs text-slate-900 outline-none" />
+              </div>
+
+              <div class="grid grid-cols-3 gap-2">
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-500 mb-1">Series base</label>
+                  <input type="number" id="ex-sets" value="${isEdit ? (existing.defaultSets || 4) : 4}" class="w-full bg-clinical-bg border border-clinical-border rounded-xl px-3 py-2 text-sm text-slate-900 outline-none" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-500 mb-1">Reps base</label>
+                  <input type="text" id="ex-reps" value="${isEdit ? esc(existing.defaultReps || '10-12') : '10-12'}" class="w-full bg-clinical-bg border border-clinical-border rounded-xl px-3 py-2 text-sm text-slate-900 outline-none" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-500 mb-1">Descanso (s)</label>
+                  <input type="number" id="ex-rest" value="${isEdit ? (existing.defaultRest || 90) : 90}" step="15" class="w-full bg-clinical-bg border border-clinical-border rounded-xl px-3 py-2 text-sm text-slate-900 outline-none" />
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Notas Técnicas / Clínicas</label>
+                <textarea id="ex-notes" rows="2" placeholder="Ejecución, postura, respiración..." class="w-full bg-clinical-bg border border-clinical-border rounded-xl px-3.5 py-2 text-xs text-slate-900 outline-none">${isEdit ? esc(existing.notes || '') : ''}</textarea>
+              </div>
+
+              <div class="flex justify-end gap-2 pt-2">
+                <button type="button" id="cancel-modal-btn" class="px-4 py-2.5 rounded-xl bg-clinical-bg border border-clinical-border text-xs font-semibold text-slate-700">Cancelar</button>
+                <button type="submit" class="px-5 py-2.5 rounded-xl bg-clinical-primary text-white text-xs font-semibold">Guardar</button>
+              </div>
+            </form>
+          </div>
+        `);
+
+        document.getElementById('close-modal-btn').onclick = closeModal;
+        document.getElementById('cancel-modal-btn').onclick = closeModal;
+
+        const thumb = document.getElementById('ex-preview-thumb');
+        const urlInput = document.getElementById('ex-url-input');
+        const fileInput = document.getElementById('ex-file-input');
+        const remBtn = document.getElementById('ex-remove-img-btn');
+
+        if (remBtn) {
+          remBtn.onclick = () => {
+            imgData = '';
+            urlInput.value = '';
+            thumb.innerHTML = `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>`;
+            remBtn.classList.add('hidden');
+          };
+        }
+
+        urlInput.oninput = () => {
+          const val = urlInput.value.trim();
+          if (val) {
+            imgData = val;
+            thumb.innerHTML = `<img src="${esc(val)}" class="w-full h-full object-cover" />`;
+          }
+        };
+
+        fileInput.onchange = async (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          try {
+            const compressed = await compressImage(file, 600, 0.7);
+            imgData = compressed;
+            urlInput.value = '';
+            thumb.innerHTML = `<img src="${compressed}" class="w-full h-full object-cover" />`;
+            showToast('Imagen optimizada para la nube');
+          } catch (err) {
+            showToast('No se pudo procesar la imagen', 'error');
+          }
+        };
+
+        document.getElementById('modal-lib-ex-form').onsubmit = async (e) => {
+          e.preventDefault();
+          const item = {
+            id: isEdit ? existing.id : 'ex-' + Date.now(),
+            name: document.getElementById('ex-name').value.trim(),
+            muscle: document.getElementById('ex-muscle').value,
+            equipment: document.getElementById('ex-equip').value.trim(),
+            defaultSets: parseInt(document.getElementById('ex-sets').value, 10) || 4,
+            defaultReps: document.getElementById('ex-reps').value.trim() || '10-12',
+            defaultRest: parseInt(document.getElementById('ex-rest').value, 10) || 90,
+            videoUrl: document.getElementById('ex-video-url').value.trim(),
+            notes: document.getElementById('ex-notes').value.trim(),
+            imageUrl: imgData
+          };
+          if (!item.name) return;
+
+          if (isEdit) {
+            const idx = db.exercises.findIndex(x => x.id === existing.id);
+            if (idx !== -1) db.exercises[idx] = item;
+          } else {
+            db.exercises.unshift(item);
+          }
+
+          if (autoAssignToCurrentDay) {
+            const st = db.students.find(s => s.id === selectedStudentId);
+            if (st) {
+              if (!st.workouts) st.workouts = { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] };
+              if (!st.workouts[selectedDay]) st.workouts[selectedDay] = [];
+              st.workouts[selectedDay].push({
+                id: 'w-' + Date.now(),
+                exerciseId: item.id,
+                superset: 'Ninguna',
+                tempo: '',
+                restSec: item.defaultRest,
+                clinicalNote: '',
+                lastSession: '',
+                series: Array.from({ length: item.defaultSets }, () => ({
+                  targetReps: item.defaultReps,
+                  weight: '0',
+                  rpe: 7,
+                  pain: 0,
+                  done: false
+                }))
+              });
+            }
+          }
+
+          await saveDB(true);
+          closeModal();
+          if (currentView === 'routine') renderRoutineView();
+          else renderLibraryView();
+          showToast(autoAssignToCurrentDay ? `Creado y agregado al Día ${selectedDay}` : 'Ejercicio guardado y sincronizado');
+        };
+      }
+
+      function openAddOrEditDayExerciseModal(existingWorkoutItem = null) {
+        const isEdit = Boolean(existingWorkoutItem);
+        const opts = db.exercises.map(ex => `
+          <option value="${esc(ex.id)}" ${isEdit && existingWorkoutItem.exerciseId === ex.id ? 'selected' : ''}>[${esc(ex.muscle)}] ${esc(ex.name)}</option>
+        `).join('');
+
+        openModal(`
+          <div class="w-full max-w-md bg-white rounded-t-2xl sm:rounded-2xl p-6 shadow-xl border border-clinical-border animate-in max-h-[92vh] overflow-y-auto">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="text-base font-bold text-slate-900">${isEdit ? 'Configurar Ejercicio del Día' : `Agregar al Día ${selectedDay}`}</h3>
+              <button type="button" id="close-modal-btn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700" aria-label="Cerrar">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+              </button>
+            </div>
+            <form id="modal-add-day-form" class="space-y-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Ejercicio de Biblioteca</label>
+                <select id="day-sel-ex" class="w-full bg-clinical-bg border border-clinical-border rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-900 outline-none">
+                  ${opts}
+                </select>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Agrupación Biserie / Superset</label>
+                  <select id="day-ex-superset" class="w-full bg-clinical-bg border border-clinical-border rounded-xl px-3 py-2 text-sm text-slate-900 outline-none">
+                    ${SUPERSET_OPTIONS.map(opt => `<option value="${opt}" ${isEdit && (existingWorkoutItem.superset || 'Ninguna') === opt ? 'selected' : ''}>${opt}</option>`).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Tempo (Ej: 3-1-2-0)</label>
+                  <input type="text" id="day-ex-tempo" value="${isEdit ? esc(existingWorkoutItem.tempo || '') : ''}" placeholder="3-1-2-0" class="w-full bg-clinical-bg border border-clinical-border rounded-xl px-3 py-2 text-sm font-mono text-slate-900 outline-none" />
+                </div>
+              </div>
+
+              ${!isEdit ? `
+                <div class="grid grid-cols-3 gap-2">
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Series</label>
+                    <input type="number" id="day-ex-sets" value="4" min="1" max="12" required class="w-full bg-clinical-bg border border-clinical-border rounded-xl px-3 py-2 text-sm text-slate-900 outline-none" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Reps Obj.</label>
+                    <input type="text" id="day-ex-reps" value="10-12" required class="w-full bg-clinical-bg border border-clinical-border rounded-xl px-3 py-2 text-sm text-slate-900 outline-none" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Carga (kg)</label>
+                    <input type="text" id="day-ex-weight" value="20" class="w-full bg-clinical-bg border border-clinical-border rounded-xl px-3 py-2 text-sm text-slate-900 outline-none" />
+                  </div>
+                </div>
+              ` : ''}
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Descanso entre series (segundos)</label>
+                <input type="number" id="day-ex-rest" value="${isEdit ? (existingWorkoutItem.restSec || 90) : 90}" step="15" required class="w-full bg-clinical-bg border border-clinical-border rounded-xl px-3.5 py-2 text-sm text-slate-900 outline-none" />
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Notas Clínicas Específicas</label>
+                <input type="text" id="day-ex-note" value="${isEdit ? esc(existingWorkoutItem.clinicalNote || '') : ''}" placeholder="Si queda vacío usa las notas base de biblioteca" class="w-full bg-clinical-bg border border-clinical-border rounded-xl px-3.5 py-2.5 text-sm text-slate-900 outline-none" />
+              </div>
+
+              <div class="flex justify-end gap-2 pt-2">
+                <button type="button" id="cancel-modal-btn" class="px-4 py-2.5 rounded-xl bg-clinical-bg border border-clinical-border text-xs font-semibold text-slate-700">Cancelar</button>
+                <button type="submit" class="px-5 py-2.5 rounded-xl bg-clinical-primary text-white text-xs font-semibold">Guardar</button>
+              </div>
+            </form>
+          </div>
+        `);
+
+        document.getElementById('close-modal-btn').onclick = closeModal;
+        document.getElementById('cancel-modal-btn').onclick = closeModal;
+
+        const sel = document.getElementById('day-sel-ex');
+        if (!isEdit) {
+          const syncDefaults = () => {
+            const ex = db.exercises.find(e => e.id === sel.value);
+            if (!ex) return;
+            document.getElementById('day-ex-sets').value = ex.defaultSets || 4;
+            document.getElementById('day-ex-reps').value = ex.defaultReps || '10-12';
+            document.getElementById('day-ex-rest').value = ex.defaultRest || 90;
+          };
+          sel.onchange = syncDefaults;
+          syncDefaults();
+        }
+
+        document.getElementById('modal-add-day-form').onsubmit = async (e) => {
+          e.preventDefault();
+          const st = db.students.find(s => s.id === selectedStudentId);
+          if (!st) return;
+
+          const exerciseId = sel.value;
+          const superset = document.getElementById('day-ex-superset').value;
+          const tempo = document.getElementById('day-ex-tempo').value.trim();
+          const restSec = parseInt(document.getElementById('day-ex-rest').value, 10) || 90;
+          const clinicalNote = document.getElementById('day-ex-note').value.trim();
+
+          if (isEdit) {
+            existingWorkoutItem.exerciseId = exerciseId;
+            existingWorkoutItem.superset = superset;
+            existingWorkoutItem.tempo = tempo;
+            existingWorkoutItem.restSec = restSec;
+            existingWorkoutItem.clinicalNote = clinicalNote;
+          } else {
+            if (!st.workouts) st.workouts = { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] };
+            if (!st.workouts[selectedDay]) st.workouts[selectedDay] = [];
+            const count = Math.max(1, parseInt(document.getElementById('day-ex-sets').value, 10) || 3);
+            const targetReps = document.getElementById('day-ex-reps').value.trim();
+            const weight = document.getElementById('day-ex-weight').value.trim();
+
+            st.workouts[selectedDay].push({
+              id: 'w-' + Date.now(),
+              exerciseId,
+              superset,
+              tempo,
+              restSec,
+              clinicalNote,
+              lastSession: '',
+              series: Array.from({ length: count }, () => ({ targetReps, weight, rpe: 7, pain: 0, done: false }))
+            });
+          }
+
+          await saveDB(true);
+          closeModal();
+          renderRoutineView();
+          showToast(isEdit ? 'Ejercicio actualizado' : `Ejercicio agregado al Día ${selectedDay}`);
+        };
+      }
+
+      function openCopyDayModal() {
+        const st = db.students.find(s => s.id === selectedStudentId);
+        if (!st) return;
+        const srcItems = st.workouts?.[selectedDay] || [];
+        if (srcItems.length === 0) {
+          showToast('Este día no tiene ejercicios para copiar', 'error');
+          return;
+        }
+
+        openModal(`
+          <div class="w-full max-w-sm bg-white rounded-t-2xl sm:rounded-2xl p-6 shadow-xl border border-clinical-border animate-in">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="text-base font-bold text-slate-900">Copiar Día ${selectedDay}</h3>
+              <button type="button" id="close-modal-btn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700" aria-label="Cerrar">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+              </button>
+            </div>
+            <form id="modal-copy-day-form" class="space-y-3.5">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Alumno Destino</label>
+                <select id="cp-student" class="w-full bg-clinical-bg border border-clinical-border rounded-xl px-3.5 py-2.5 text-sm text-slate-900 outline-none">
+                  ${db.students.map(s => `<option value="${esc(s.id)}" ${s.id === selectedStudentId ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Día Destino</label>
+                <select id="cp-day" class="w-full bg-clinical-bg border border-clinical-border rounded-xl px-3.5 py-2.5 text-sm text-slate-900 outline-none">
+                  ${[1,2,3,4,5,6].map(d => `<option value="${d}">Día ${d}</option>`).join('')}
+                </select>
+              </div>
+              <div class="flex justify-end gap-2 pt-2">
+                <button type="button" id="cancel-modal-btn" class="px-4 py-2.5 rounded-xl bg-clinical-bg border border-clinical-border text-xs font-semibold text-slate-700">Cancelar</button>
+                <button type="submit" class="px-5 py-2.5 rounded-xl bg-clinical-primary text-white text-xs font-semibold">Copiar rutina</button>
+              </div>
+            </form>
+          </div>
+        `);
+
+        document.getElementById('close-modal-btn').onclick = closeModal;
+        document.getElementById('cancel-modal-btn').onclick = closeModal;
+
+        document.getElementById('modal-copy-day-form').onsubmit = async (e) => {
+          e.preventDefault();
+          const targetId = document.getElementById('cp-student').value;
+          const targetDay = parseInt(document.getElementById('cp-day').value, 10);
+          const targetSt = db.students.find(s => s.id === targetId);
+          if (!targetSt) return;
+          if (!targetSt.workouts) targetSt.workouts = { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] };
+
+          targetSt.workouts[targetDay] = srcItems.map((it, i) => ({
+            ...JSON.parse(JSON.stringify(it)),
+            id: 'w-' + Date.now() + '-' + i,
+            series: it.series.map(s => ({ ...s, done: false }))
+          }));
+
+          await saveDB(true);
+          closeModal();
+          if (targetId === selectedStudentId) selectedDay = targetDay;
+          renderRoutineView();
+          showToast(`Copiado a ${targetSt.name} (Día ${targetDay})`);
+        };
+      }
+
+      function openNewMetricModal() {
+        const today = new Date().toISOString().split('T')[0];
+        const st = db.students.find(s => s.id === selectedStudentId);
+        const lastHeight = st?.metrics?.[st.metrics.length - 1]?.height || '';
+
+        openModal(`
+          <div class="w-full max-w-md bg-white rounded-t-2xl sm:rounded-2xl p-6 shadow-xl border border-clinical-border animate-in max-h-[92vh] overflow-y-auto">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="text-base font-bold text-slate-900">Nueva Evaluación Antropométrica</h3>
+              <button type="button" id="close-modal-btn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700" aria-label="Cerrar">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+              </button>
+            </div>
+            <form id="modal-metric-form" class="space-y-3">
+              <div class="grid grid-cols-3 gap-2">
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Fecha *</label>
+                  <input type="date" id="mt-date" value="${today}" required class="w-full bg-clinical-bg border border-clinical-border rounded-xl px-2 py-2 text-xs text-slate-900 outline-none" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-clinical-primary mb-1">Peso (kg) *</label>
+                  <input type="number" step="0.1" id="mt-weight" required placeholder="80.5" class="w-full bg-clinical-bg border border-clinical-border rounded-xl px-2.5 py-2 text-sm text-slate-900 outline-none" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Talla (cm)</label>
+                  <input type="number" step="0.5" id="mt-height" value="${esc(lastHeight)}" placeholder="175" class="w-full bg-clinical-bg border border-clinical-border rounded-xl px-2.5 py-2 text-sm text-slate-900 outline-none" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">% Grasa Corporal</label>
+                  <input type="number" step="0.1" id="mt-fat" placeholder="18.5" class="w-full bg-clinical-bg border border-clinical-border rounded-xl px-3 py-2 text-sm text-slate-900 outline-none" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Masa Muscular (kg)</label>
+                  <input type="number" step="0.1" id="mt-muscle" placeholder="36.5" class="w-full bg-clinical-bg border border-clinical-border rounded-xl px-3 py-2 text-sm text-slate-900 outline-none" />
+                </div>
+              </div>
+
+              <div class="pt-1">
+                <span class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Perímetros (cm)</span>
+                <div class="grid grid-cols-3 gap-2">
+                  <div><label class="block text-[10px] text-slate-500 mb-1">Cintura</label><input type="number" step="0.5" id="mt-waist" class="w-full bg-clinical-bg border border-clinical-border rounded-lg px-2 py-1.5 text-xs text-slate-900 outline-none" /></div>
+                  <div><label class="block text-[10px] text-slate-500 mb-1">Cadera</label><input type="number" step="0.5" id="mt-hips" class="w-full bg-clinical-bg border border-clinical-border rounded-lg px-2 py-1.5 text-xs text-slate-900 outline-none" /></div>
+                  <div><label class="block text-[10px] text-slate-500 mb-1">Brazo</label><input type="number" step="0.5" id="mt-arm" class="w-full bg-clinical-bg border border-clinical-border rounded-lg px-2 py-1.5 text-xs text-slate-900 outline-none" /></div>
+                  <div><label class="block text-[10px] text-slate-500 mb-1">Muslo</label><input type="number" step="0.5" id="mt-thigh" class="w-full bg-clinical-bg border border-clinical-border rounded-lg px-2 py-1.5 text-xs text-slate-900 outline-none" /></div>
+                  <div><label class="block text-[10px] text-slate-500 mb-1">Pantorrilla</label><input type="number" step="0.5" id="mt-calf" class="w-full bg-clinical-bg border border-clinical-border rounded-lg px-2 py-1.5 text-xs text-slate-900 outline-none" /></div>
+                  <div><label class="block text-[10px] text-slate-500 mb-1">Pecho</label><input type="number" step="0.5" id="mt-chest" class="w-full bg-clinical-bg border border-clinical-border rounded-lg px-2 py-1.5 text-xs text-slate-900 outline-none" /></div>
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Observaciones</label>
+                <input type="text" id="mt-notes" placeholder="Notas de evolución..." class="w-full bg-clinical-bg border border-clinical-border rounded-xl px-3.5 py-2 text-xs text-slate-900 outline-none" />
+              </div>
+
+              <div class="flex justify-end gap-2 pt-2">
+                <button type="button" id="cancel-modal-btn" class="px-4 py-2.5 rounded-xl bg-clinical-bg border border-clinical-border text-xs font-semibold text-slate-700">Cancelar</button>
+                <button type="submit" class="px-5 py-2.5 rounded-xl bg-clinical-primary text-white text-xs font-semibold">Guardar</button>
+              </div>
+            </form>
+          </div>
+        `);
+
+        document.getElementById('close-modal-btn').onclick = closeModal;
+        document.getElementById('cancel-modal-btn').onclick = closeModal;
+
+        document.getElementById('modal-metric-form').onsubmit = async (e) => {
+          e.preventDefault();
+          if (!st) return;
+          if (!st.metrics) st.metrics = [];
+
+          st.metrics.push({
+            id: 'm-' + Date.now(),
+            date: document.getElementById('mt-date').value,
+            weight: parseFloat(document.getElementById('mt-weight').value),
+            height: document.getElementById('mt-height').value,
+            bodyFat: document.getElementById('mt-fat').value,
+            muscleMass: document.getElementById('mt-muscle').value,
+            waist: document.getElementById('mt-waist').value,
+            hips: document.getElementById('mt-hips').value,
+            arm: document.getElementById('mt-arm').value,
+            thigh: document.getElementById('mt-thigh').value,
+            calf: document.getElementById('mt-calf').value,
+            chest: document.getElementById('mt-chest').value,
+            notes: document.getElementById('mt-notes').value.trim()
+          });
+
+          await saveDB(true);
+          closeModal();
+          renderMetricsView();
+          showToast('Evaluación guardada y sincronizada');
+        };
+      }
+
+      // =========================================================
+      // EVENT LISTENERS
+      // =========================================================
+      document.getElementById('toggle-lock-pass').addEventListener('click', () => {
+        const inp = document.getElementById('lock-password-input');
+        inp.type = inp.type === 'password' ? 'text' : 'password';
+      });
+
+      document.getElementById('unlock-form').addEventListener('submit', handleLoginSubmit);
+
+      document.getElementById('retry-cloud-fetch-btn').addEventListener('click', async () => {
+        document.getElementById('lock-screen').classList.add('hidden');
+        document.getElementById('boot-loader').classList.remove('hidden');
+        await syncOnStartup();
+        renderLockScreen();
+      });
+
+      document.getElementById('app-lock-btn').addEventListener('click', lockSession);
+      document.getElementById('header-back-btn').addEventListener('click', () => navigateTo('chats'));
+
+      document.getElementById('header-copy-link-btn').addEventListener('click', () => {
+        const st = db.students.find(s => s.id === selectedStudentId);
+        if (st) copyText(getStudentLink(st.id), `Enlace copiado para ${st.name} (Clave: ${st.password})`);
+      });
+
+      document.getElementById('header-sync-btn').addEventListener('click', async () => {
+        setSyncStatus('saving');
+        const res = await fetchRemoteDB();
+        if (res.status === 'ok' && res.data) {
+          if (res.data.updatedAt >= db.updatedAt) {
+            db = res.data;
+            writeLocalDB(db);
+          } else {
+            await pushRemoteDB(db);
+          }
+          setSyncStatus('online');
+          showToast('Sincronizado con la nube');
+          navigateTo(currentView);
+        } else {
+          setSyncStatus('error');
+          showToast('No se pudo conectar con la nube', 'error');
+        }
+      });
+
+      document.getElementById('close-lightbox-btn').addEventListener('click', () => {
+        const lb = document.getElementById('image-lightbox');
+        lb.classList.add('hidden');
+        lb.classList.remove('flex');
+      });
+
+      // Bottom Navigation Tabs
+      document.querySelectorAll('.bottom-nav-btn').forEach(btn => {
+        btn.addEventListener('click', () => navigateTo(btn.dataset.nav));
+      });
+
+      // Chats Directory Events
+      document.getElementById('chats-search-input').addEventListener('input', renderChatsList);
+      document.getElementById('new-student-fab-btn').addEventListener('click', () => openStudentModal(null));
+
+      document.getElementById('student-chats-list').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const id = btn.dataset.id;
+        const st = db.students.find(s => s.id === id);
+        if (!st) return;
+
+        if (btn.dataset.action === 'open-student-chat') {
+          selectedStudentId = id;
+          selectedDay = 1;
+          navigateTo('routine');
+        } else if (btn.dataset.action === 'copy-chat-link') {
+          copyText(getStudentLink(id), `Enlace copiado para ${st.name} (Clave: ${st.password})`);
+        } else if (btn.dataset.action === 'edit-chat-student') {
+          openStudentModal(st);
+        }
+      });
+
+      // Routine View Events
+      document.getElementById('edit-current-student-btn').addEventListener('click', () => {
+        const st = db.students.find(s => s.id === selectedStudentId);
+        if (st) openStudentModal(st);
+      });
+
+      document.getElementById('copy-day-btn').addEventListener('click', openCopyDayModal);
+      document.getElementById('add-exercise-day-btn').addEventListener('click', () => openAddOrEditDayExerciseModal(null));
+      document.getElementById('quick-create-ex-day-btn').addEventListener('click', () => openLibraryExerciseModal(null, true));
+
+      document.getElementById('day-selector-pills').addEventListener('click', (e) => {
+        const btn = e.target.closest('.day-pill-btn');
+        if (!btn) return;
+        selectedDay = parseInt(btn.dataset.day, 10);
+        renderRoutineView();
+      });
+
+      document.getElementById('routine-exercises-container').addEventListener('click', async (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const action = btn.dataset.action;
+        const st = db.students.find(s => s.id === selectedStudentId);
+        if (!st) return;
+        const dayList = st.workouts?.[selectedDay] || [];
+
+        if (action === 'zoom-ex-img') {
+          const ex = db.exercises.find(x => x.id === btn.dataset.exid);
+          if (ex && ex.imageUrl) openLightbox(ex.imageUrl, ex.name, ex.notes);
+          return;
+        }
+
+        const wid = btn.dataset.wid;
+        const idx = dayList.findIndex(i => i.id === wid);
+        if (idx === -1) return;
+        const item = dayList[idx];
+
+        if (action === 'toggle-done') {
+          const sidx = parseInt(btn.dataset.sidx, 10);
+          if (item.series[sidx]) {
+            item.series[sidx].done = !item.series[sidx].done;
+            st.lastActivity = new Date().toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' });
+            await saveDB(true);
+            renderRoutineView();
+            if (item.series[sidx].done) startTimer(item.restSec || 90, 'Descanso entre series');
+          }
+        } else if (action === 'edit-day-ex' && session?.role === 'admin') {
+          openAddOrEditDayExerciseModal(item);
+        } else if (action === 'add-serie' && session?.role === 'admin') {
+          const last = item.series[item.series.length - 1] || { targetReps: '10', weight: '20', rpe: 7, pain: 0 };
+          item.series.push({
+            targetReps: last.targetReps || last.reps || '10',
+            weight: last.weight,
+            rpe: 7,
+            pain: 0,
+            done: false
+          });
+          await saveDB(true);
+          renderRoutineView();
+        } else if (action === 'rem-serie' && session?.role === 'admin') {
+          if (item.series.length > 1) {
+            item.series.pop();
+            await saveDB(true);
+            renderRoutineView();
+          }
+        } else if (action === 'move-up' && session?.role === 'admin' && idx > 0) {
+          [dayList[idx - 1], dayList[idx]] = [dayList[idx], dayList[idx - 1]];
+          await saveDB(true);
+          renderRoutineView();
+        } else if (action === 'move-down' && session?.role === 'admin' && idx < dayList.length - 1) {
+          [dayList[idx + 1], dayList[idx]] = [dayList[idx], dayList[idx + 1]];
+          await saveDB(true);
+          renderRoutineView();
+        } else if (action === 'del-day-ex' && session?.role === 'admin') {
+          st.workouts[selectedDay] = dayList.filter(i => i.id !== wid);
+          await saveDB(true);
+          renderRoutineView();
+          showToast('Ejercicio quitado de la rutina');
+        } else if (action === 'run-rest') {
+          startTimer(parseInt(btn.dataset.sec, 10) || 90, btn.dataset.name || 'Descanso');
+        } else if (action === 'log-session') {
+          const top = item.series[item.series.length - 1] || item.series[0];
+          const maxPain = Math.max(...item.series.map(s => Number(s.pain || 0)));
+          item.lastSession = `${item.series.length}x${top?.targetReps || top?.reps || '-'} @ ${top?.weight || '0'}kg • RPE ${top?.rpe || 7}${maxPain > 0 ? ` • Dolor ${maxPain}/10` : ''}`;
+          st.lastActivity = new Date().toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' });
+          await saveDB(true);
+          renderRoutineView();
+          showToast('Sesión guardada y sincronizada');
+        }
+      });
+
+      document.getElementById('routine-exercises-container').addEventListener('change', async (e) => {
+        const el = e.target;
+        const action = el.dataset.action;
+        if (!action) return;
+        const st = db.students.find(s => s.id === selectedStudentId);
+        if (!st) return;
+        const item = (st.workouts?.[selectedDay] || []).find(i => i.id === el.dataset.wid);
+        if (!item) return;
+        const sidx = parseInt(el.dataset.sidx, 10);
+        if (!item.series[sidx]) return;
+
+        if (action === 'set-weight') {
+          item.series[sidx].weight = el.value.trim();
+          await saveDB(true);
+        } else if (action === 'set-reps') {
+          item.series[sidx].targetReps = el.value.trim();
+          await saveDB(true);
+        } else if (action === 'set-rpe') {
+          item.series[sidx].rpe = parseInt(el.value, 10);
+          await saveDB(true);
+        } else if (action === 'set-pain') {
+          item.series[sidx].pain = parseInt(el.value, 10);
+          await saveDB(true);
+          renderRoutineView();
+        }
+      });
+
+      // Library View Events
+      document.getElementById('new-lib-exercise-btn').addEventListener('click', () => openLibraryExerciseModal(null, false));
+      document.getElementById('lib-search-input').addEventListener('input', renderLibraryView);
+
+      document.getElementById('lib-muscle-filters').addEventListener('click', (e) => {
+        const btn = e.target.closest('.lib-filter-pill');
+        if (!btn) return;
+        libMuscleFilter = btn.dataset.muscle;
+        renderLibraryView();
+      });
+
+      document.getElementById('lib-exercises-list').addEventListener('click', async (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const ex = db.exercises.find(x => x.id === btn.dataset.id);
+        if (!ex) return;
+
+        if (btn.dataset.action === 'zoom-lib-img') {
+          openLightbox(ex.imageUrl, ex.name, ex.notes);
+        } else if (btn.dataset.action === 'edit-lib-ex') {
+          openLibraryExerciseModal(ex, false);
+        } else if (btn.dataset.action === 'del-lib-ex') {
+          db.exercises = db.exercises.filter(x => x.id !== ex.id);
+          await saveDB(true);
+          renderLibraryView();
+          showToast('Ejercicio eliminado y sincronizado');
+        }
+      });
+
+      // Ficha y Medidas View Events
+      document.getElementById('save-anamnesis-btn').addEventListener('click', async () => {
+        if (session?.role !== 'admin') return;
+        const st = db.students.find(s => s.id === selectedStudentId);
+        if (!st) return;
+        st.goal = document.getElementById('ficha-goal-input').value.trim();
+        st.availability = document.getElementById('ficha-availability-input').value.trim();
+        st.injuries = document.getElementById('ficha-injuries-input').value.trim();
+        st.clinicalHistory = document.getElementById('ficha-history-input').value.trim();
+        st.notes = document.getElementById('ficha-notes-input').value.trim();
+        await saveDB(true);
+        showToast('Ficha clínica guardada y sincronizada');
+      });
+
+      document.getElementById('new-metric-btn').addEventListener('click', openNewMetricModal);
+
+      document.getElementById('metrics-table-wrap').addEventListener('click', async (e) => {
+        const btn = e.target.closest('button[data-action="del-metric"]');
+        if (!btn || session?.role !== 'admin') return;
+        const st = db.students.find(s => s.id === selectedStudentId);
+        if (!st) return;
+        st.metrics = st.metrics.filter(m => m.id !== btn.dataset.mid);
+        await saveDB(true);
+        renderMetricsView();
+        showToast('Evaluación eliminada');
+      });
+
+      // Rest Timer Events
+      document.querySelectorAll('.rest-preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const sec = parseInt(btn.dataset.restPreset, 10);
+          startTimer(sec, `Descanso (${sec}s)`);
+        });
+      });
+
+      document.getElementById('custom-rest-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const sec = parseInt(document.getElementById('custom-rest-input').value, 10);
+        if (!sec || sec < 5) return;
+        startTimer(sec, `Descanso (${sec}s)`);
+        document.getElementById('custom-rest-input').value = '';
+      });
+
+      document.getElementById('rest-toggle-btn').addEventListener('click', () => {
+        if (timerRunning) pauseTimer();
+        else startTimer(null, timerLabel);
+      });
+
+      document.getElementById('rest-reset-btn').addEventListener('click', resetTimer);
+
+      document.getElementById('rest-sub-15-btn').addEventListener('click', () => {
+        timerSecondsLeft = Math.max(5, timerSecondsLeft - 15);
+        syncTimerUI();
+      });
+
+      document.getElementById('rest-add-15-btn').addEventListener('click', () => {
+        timerSecondsLeft += 15;
+        syncTimerUI();
+      });
+
+      document.getElementById('mini-timer-add').addEventListener('click', () => {
+        timerSecondsLeft += 15;
+        syncTimerUI();
+      });
+
+      document.getElementById('mini-timer-pause').addEventListener('click', () => {
+        if (timerRunning) pauseTimer();
+        else startTimer(null, timerLabel);
+      });
+
+      document.getElementById('mini-timer-close').addEventListener('click', resetTimer);
+
+      // Export PDF Event
+      document.getElementById('btn-print-pdf').addEventListener('click', () => {
+        window.print();
+      });
+
+      // Settings View Events
+      document.getElementById('settings-admin-pass-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const val = document.getElementById('settings-new-pass-input').value.trim();
+        if (!val) return;
+        db.adminPassword = val;
+        await saveDB(true);
+        document.getElementById('settings-new-pass-input').value = '';
+        renderSettingsView();
+        showToast('Contraseña maestra actualizada y sincronizada');
+      });
+
+      document.getElementById('settings-firebase-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const url = document.getElementById('settings-firebase-url').value.trim().replace(/\/+$/, '');
+        if (!url) return;
+        cloudUrl = url;
+        localStorage.setItem(CLOUD_KEY, cloudUrl);
+        await syncOnStartup();
+        renderSettingsView();
+        showToast('Sincronización completada con Firebase');
+      });
+
+      document.getElementById('settings-push-local-btn').addEventListener('click', async () => {
+        const url = document.getElementById('settings-firebase-url').value.trim().replace(/\/+$/, '');
+        if (url) {
+          cloudUrl = url;
+          localStorage.setItem(CLOUD_KEY, cloudUrl);
+        }
+        const ok = await pushRemoteDB(db);
+        if (ok) showToast('Datos locales subidos a Firebase');
+        else showToast('Error al subir los datos a Firebase', 'error');
+      });
+
+      document.getElementById('btn-export-json').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `fittrack_gempka_respaldo_${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Respaldo JSON descargado');
+      });
+
+      document.getElementById('input-import-json').addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = async (ev) => {
+          try {
+            const parsed = normalizeDB(JSON.parse(ev.target.result));
+            if (!parsed) throw new Error('Invalid');
+            db = parsed;
+            await saveDB(true);
+            selectedStudentId = db.students[0]?.id || null;
+            renderSettingsView();
+            showToast('Respaldo JSON restaurado y sincronizado');
+          } catch (err) {
+            showToast('El archivo JSON no es válido', 'error');
+          }
+        };
+        reader.readAsText(file);
+      });
+
+      // =========================================================
+      // INITIALIZE APP (CLOUD-FIRST BOOT)
+      // =========================================================
+      async function init() {
+        await syncOnStartup();
+
+        try {
+          const saved = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null');
+          if (saved) {
+            if (directStudentId && (saved.role !== 'student' || saved.studentId !== directStudentId)) {
+              session = null;
+              sessionStorage.removeItem(SESSION_KEY);
+              renderLockScreen();
+              return;
+            }
+            session = saved;
+            launchApp();
+            return;
+          }
+        } catch (e) {}
+
+        renderLockScreen();
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
